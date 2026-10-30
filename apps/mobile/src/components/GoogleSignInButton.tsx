@@ -253,24 +253,34 @@ export const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({
         errMsg.includes('DEVELOPER_ERROR');
 
       if (isDevError) {
-        const errorDetail =
-          'Google Sign-In requires an Android OAuth Client ID in Google Cloud Console:\n\n' +
-          '• Project ID: 557211276662\n' +
-          '• Package Name: com.talktokrishna.ai\n' +
-          '• Release SHA-1 (APK): 60:DE:24:C0:E4:38:AB:5C:4A:39:3E:9B:69:E2:A0:F3:69:97:E9:F6\n' +
-          '• Debug SHA-1: 5E:8F:16:06:2E:A3:CD:2C:4A:0D:54:78:76:BA:A6:F3:8C:AB:F6:25\n\n' +
-          'Tap "Copy Release SHA-1" below and register it in Google Cloud Console > APIs & Services > Credentials > Create Credentials > OAuth client ID > Android.';
-        Alert.alert('Google Sign-In Setup Required', errorDetail, [
+        const isReleaseBuild = !__DEV__;
+        const releaseSha1 = '60:DE:24:C0:E4:38:AB:5C:4A:39:3E:9B:69:E2:A0:F3:69:97:E9:F6';
+        const errorDetail = isReleaseBuild
+          ? 'This APK is signed with the RELEASE key. Google Cloud Console requires an Android OAuth Client ID matching:\n\n' +
+            '• Project Number: 557211276662\n' +
+            '• Package Name: com.talktokrishna.ai\n' +
+            '• Release SHA-1: ' + releaseSha1 + '\n\n' +
+            '⚠️ Note: Do NOT use the Debug SHA-1 (5E:8F...). Tap "Copy Release SHA-1" below and register it in Google Cloud Console > APIs & Services > Credentials > Create Credentials > OAuth client ID > Android.'
+          : 'Google Sign-In requires an Android OAuth Client ID in Google Cloud Console:\n\n' +
+            '• Project Number: 557211276662\n' +
+            '• Package Name: com.talktokrishna.ai\n' +
+            '• Release SHA-1: ' + releaseSha1 + '\n' +
+            '• Debug SHA-1: 5E:8F:16:06:2E:A3:CD:2C:4A:0D:54:78:76:BA:A6:F3:8C:AB:F6:25';
+
+        const buttons: any[] = [
           {
-            text: 'Copy Release SHA-1 (APK)',
+            text: 'Copy Release SHA-1',
             onPress: async () => {
               try {
-                await Clipboard.setStringAsync('60:DE:24:C0:E4:38:AB:5C:4A:39:3E:9B:69:E2:A0:F3:69:97:E9:F6');
-                Alert.alert('Copied!', 'Release SHA-1 copied to clipboard. Paste this into Google Cloud Console.');
+                await Clipboard.setStringAsync(releaseSha1);
+                Alert.alert('Copied!', 'Release SHA-1 copied to clipboard:\n' + releaseSha1 + '\n\nPaste this in Google Cloud Console.');
               } catch {}
             },
           },
-          {
+        ];
+
+        if (!isReleaseBuild) {
+          buttons.push({
             text: 'Copy Debug SHA-1',
             onPress: async () => {
               try {
@@ -278,9 +288,12 @@ export const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({
                 Alert.alert('Copied!', 'Debug SHA-1 copied to clipboard.');
               } catch {}
             },
-          },
-          { text: 'Close', style: 'cancel' },
-        ]);
+          });
+        }
+
+        buttons.push({ text: 'Close', style: 'cancel' });
+
+        Alert.alert('Google Sign-In Setup Required', errorDetail, buttons);
         onError('Google Sign-In setup: Please register Release SHA-1 (60:DE:24:C0:E4...) in Google Cloud Console.');
         return;
       }

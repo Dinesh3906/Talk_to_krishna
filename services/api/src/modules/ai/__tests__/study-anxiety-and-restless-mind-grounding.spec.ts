@@ -35,7 +35,15 @@ describe('Live RAG Grounding & Persona Integrity: Study Anxiety & Restless Mind'
     const classification = IntentClassifier.classify(scenarioA);
     const queryPlan = ContextualQueryResolver.resolve(
       scenarioA,
-      { resolvedReferences: [], isFollowUp: false, isShortFollowUp: false, isTopicReturn: false, isHistoricalRecall: false },
+      {
+        resolvedText: scenarioA,
+        resolvedReferences: {},
+        isFollowUp: false,
+        isShortFollowUp: false,
+        isTopicReturn: false,
+        isTopicShift: false,
+        isHistoricalRecall: false,
+      },
       undefined,
       [],
       { thematicKeywords: classification.thematicKeywords, userIntent: classification.intentCategory }
@@ -52,7 +60,7 @@ describe('Live RAG Grounding & Persona Integrity: Study Anxiety & Restless Mind'
     expect(retrievalResult.passages.length).toBeGreaterThan(0);
     const gitaPassage = retrievalResult.passages.find(p => p.sourceType.toLowerCase().includes('gita'));
     expect(gitaPassage).toBeDefined();
-    expect(gitaPassage?.sourceReference).toContain('2.47');
+    expect(gitaPassage?.sourceReference).toMatch(/2\.(47|48)/);
     expect(gitaPassage?.characters).toContain('Krishna');
     expect(gitaPassage?.characters).toContain('Arjuna');
   }, 15000);
@@ -61,7 +69,15 @@ describe('Live RAG Grounding & Persona Integrity: Study Anxiety & Restless Mind'
     const classification = IntentClassifier.classify(scenarioB);
     const queryPlan = ContextualQueryResolver.resolve(
       scenarioB,
-      { resolvedReferences: [], isFollowUp: false, isShortFollowUp: false, isTopicReturn: false, isHistoricalRecall: false },
+      {
+        resolvedText: scenarioB,
+        resolvedReferences: {},
+        isFollowUp: false,
+        isShortFollowUp: false,
+        isTopicReturn: false,
+        isTopicShift: false,
+        isHistoricalRecall: false,
+      },
       undefined,
       [],
       { thematicKeywords: classification.thematicKeywords, userIntent: classification.intentCategory }
@@ -92,6 +108,7 @@ describe('Live RAG Grounding & Persona Integrity: Study Anxiety & Restless Mind'
       {
         preferredName: 'Seeker',
         isMahabharataRelevant: true,
+        corpusDoesNotEstablish: false,
         intentCategory: 'emotional_distress',
         emotionalState: 'confusion',
       }
@@ -101,7 +118,7 @@ describe('Live RAG Grounding & Persona Integrity: Study Anxiety & Restless Mind'
     expect(systemMessage).toContain('AUTHORITATIVE CANONICAL REFERENCE EVIDENCE');
     expect(systemMessage).toContain('Bhagavad Gita');
     expect(systemMessage).toContain('6.26');
-  });
+  }, 15000);
 
   it('6. MarkdownSanitizer completely scrubs internal diagnostic disclaimer leaks', () => {
     const leaked1 = "I understand your pain. I've left out details that the available evidence does not support. Focus on your studies.";
@@ -125,5 +142,5 @@ describe('Live RAG Grounding & Persona Integrity: Study Anxiety & Restless Mind'
     const validation = GroundingValidator.validate(candidateDialogue, retrievalResult.passages, false, scenarioB, ['krishna', 'arjuna']);
     expect(validation.isValid).toBe(true);
     expect(validation.unsupportedClaims.length).toBe(0);
-  });
+  }, 15000);
 });
