@@ -1,0 +1,97 @@
+name: Guarded Production Migration
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Operation mode: check (read-only ledger inspection) or apply (run pending migrations)"
+        required: true
+        default: check
+        type: choice
+        options:
+          - check
+          - apply
+      target_name:
+        description: "Explicit production database target name (e.g. talk-to-krishna-prod-db)"
+        required: true
+        type: string
+      confirm_target:
+        description: "Type production:<target_name> to confirm the target database"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-database-migration
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    name: Production DB (${{ inputs.mode }})
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 10
+    steps:
+      - name: Validate confirmation inputs
+        env:
+          TARGET_NAME: ${{ inputs.target_name }}
+          CONFIRM_TARGET: ${{ inputs.confirm_target }}
+        run: |
+          if [[ ! "$TARGET_NAME" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{1,63}$ ]]; then
+            echo "::error::Invalid target_name. Use 2-64 characters matching ^[A-Za-z0-9][A-Za-z0-9._-]{1,63}$."
+            exit 1
+          fi
+          if [[ "$CONFIRM_TARGET" != "production:$TARGET_NAME" ]]; then
+            echo "::error::confirm_target must exactly equal production:$TARGET_NAME."
+            exit 1
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: npm
+
+      - name: Install workspace dependencies
+        run: npm ci
+
+      - name: Verify migration manifest and safety tests
+        run: npm --workspace=services/api exec vitest run src/db/__tests__/migration-safety.spec.ts
+
+      - name: Verify production migration secret is configured
+        env:
+          HAS_DB_URL: ${{ secrets.PRODUCTION_MIGRATION_DATABASE_URL != '' }}
+        run: |
+          if [[ "$HAS_DB_URL" != "true" ]]; then
+            echo "::error::Missing GitHub Environment secret PRODUCTION_MIGRATION_DATABASE_URL in the production environment."
+            exit 1
+          fi
+
+      - name: Run read-only migration status check
+        if: ${{ inputs.mode == 'check' }}
+        env:
+          NODE_ENV: production
+          MIGRATION_ENVIRONMENT: production
+          ALLOW_REMOTE_MIGRATIONS: "true"
+          MIGRATION_TARGET_NAME: ${{ inputs.target_name }}
+          MIGRATION_TARGET_CONFIRMATION: ${{ inputs.confirm_target }}
+          PRODUCTION_MIGRATION_APPROVAL: ${{ inputs.target_name }}
+          MIGRATION_DATABASE_URL: ${{ secrets.PRODUCTION_MIGRATION_DATABASE_URL }}
+        run: npm --workspace=services/api run db:migrate:check
+
+      - name: Apply guarded production migrations
+        if: ${{ inputs.mode == 'apply' }}
+        env:
+          NODE_ENV: production
+          MIGRATION_ENVIRONMENT: production
+          ALLOW_REMOTE_MIGRATIONS: "true"
+          MIGRATION_TARGET_NAME: ${{ inputs.target_name }}
+          MIGRATION_TARGET_CONFIRMATION: ${{ inputs.confirm_target }}
+          PRODUCTION_MIGRATION_APPROVAL: ${{ inputs.target_name }}
+          MIGRATION_DATABASE_URL: ${{ secrets.PRODUCTION_MIGRATION_DATABASE_URL }}
+        run: npm --workspace=services/api run db:migrate
