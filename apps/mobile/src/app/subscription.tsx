@@ -104,7 +104,7 @@ export default function SubscriptionScreen() {
             </View>
             <View style={styles.featureRow}>
               <Check color={darkTheme.primary} size={16} />
-              <Text style={styles.featureText}>Priority AI inference & future voice guidance</Text>
+              <Text style={styles.featureText}>Priority AI inference & uninterrupted guidance</Text>
             </View>
           </View>
 

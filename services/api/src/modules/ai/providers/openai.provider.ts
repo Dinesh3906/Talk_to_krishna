@@ -31,7 +31,7 @@ export class OpenAIProvider implements AIProvider {
       messages: options.messages.map((m) => ({ role: m.role, content: m.content })),
       temperature: options.temperature ?? 0.7,
       max_tokens: options.maxTokens ?? 2048,
-    });
+    }, options.signal ? { signal: options.signal } : undefined);
 
     const choice = response.choices[0];
     return {
@@ -54,10 +54,17 @@ export class OpenAIProvider implements AIProvider {
       temperature: options.temperature ?? 0.7,
       max_tokens: options.maxTokens ?? 2048,
       stream: true,
-    });
+      stream_options: { include_usage: true },
+    }, options.signal ? { signal: options.signal } : undefined);
 
     let fullText = '';
+    let promptTokens: number | undefined;
+    let completionTokens: number | undefined;
     for await (const chunk of stream) {
+      if (chunk.usage) {
+        promptTokens = chunk.usage.prompt_tokens;
+        completionTokens = chunk.usage.completion_tokens;
+      }
       const delta = chunk.choices[0]?.delta?.content || '';
       if (delta) {
         fullText += delta;
@@ -67,6 +74,8 @@ export class OpenAIProvider implements AIProvider {
 
     return {
       content: fullText,
+      promptTokens,
+      completionTokens,
     };
   }
 

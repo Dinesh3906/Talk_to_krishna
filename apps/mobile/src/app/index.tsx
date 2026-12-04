@@ -10,30 +10,39 @@ import { checkBackendHealth } from '../lib/api-client';
 export default function InitialSplashScreen() {
   const router = useRouter();
   const token = useAuthStore((s) => s.token);
+  const isHydrated = useAuthStore((s) => s.isHydrated);
 
   useEffect(() => {
     // Hide the native splash screen immediately when component mounts
-    SplashScreen.hideAsync().catch(() => {});
+    SplashScreen.hideAsync().catch(() => { });
 
     // Silently pre-warm Render server & database pool early to eliminate cold starts
-    checkBackendHealth().catch(() => {});
+    checkBackendHealth().catch(() => { });
 
-    const timer = setTimeout(() => {
-      try {
-        if (token) {
+    // If storage is already hydrated or a token is already present in store
+    if (isHydrated || token) {
+      const timer = setTimeout(() => {
+        const activeToken = useAuthStore.getState().token;
+        if (activeToken) {
           router.replace('/chat');
         } else {
           router.replace('/(auth)/onboarding');
         }
-      } catch {
-        try {
-          router.replace('/onboarding' as any);
-        } catch {}
-      }
-    }, 600);
+      }, 350);
+      return () => clearTimeout(timer);
+    }
 
-    return () => clearTimeout(timer);
-  }, [token]);
+    // Awaiting AsyncStorage hydration with fallback
+    const fallbackTimer = setTimeout(() => {
+      const currentToken = useAuthStore.getState().token;
+      if (currentToken) {
+        router.replace('/chat');
+      } else {
+        router.replace('/(auth)/onboarding');
+      }
+    }, 1200);
+    return () => clearTimeout(fallbackTimer);
+  }, [token, isHydrated]);
 
   return (
     <View style={styles.container}>

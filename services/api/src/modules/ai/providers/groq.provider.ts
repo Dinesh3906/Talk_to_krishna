@@ -49,6 +49,7 @@ export class GroqProvider implements AIProvider {
           reasoning_format: 'hidden',
           reasoning_effort: 'low',
         }),
+        signal: options.signal,
       });
 
       if (!response.ok) {
@@ -75,7 +76,7 @@ export class GroqProvider implements AIProvider {
         messages: options.messages.map((m) => ({ role: m.role, content: m.content })),
         temperature: options.temperature ?? 0.7,
         max_tokens: Math.max(options.maxTokens ?? 1500, 1500),
-      });
+      }, options.signal ? { signal: options.signal } : undefined);
       const choice = response.choices[0];
       return {
         content: choice?.message?.content || '',
@@ -94,6 +95,7 @@ export class GroqProvider implements AIProvider {
     const model = this.getModelName();
 
     // Primary: Native fetch with SSE parsing (bulletproof against Node header/SDK connection errors)
+    let emittedAnyToken = false;
     try {
       const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
         method: 'POST',
@@ -109,7 +111,9 @@ export class GroqProvider implements AIProvider {
           stream: true,
           reasoning_format: 'hidden',
           reasoning_effort: 'low',
+          stream_options: { include_usage: true },
         }),
+        signal: options.signal,
       });
 
       if (!response.ok) {
@@ -125,6 +129,8 @@ export class GroqProvider implements AIProvider {
       const decoder = new TextDecoder();
       let fullText = '';
       let buffer = '';
+      let promptTokens: number | undefined;
+      let completionTokens: number | undefined;
 
       while (true) {
         const { done, value } = await reader.read();
@@ -140,9 +146,12 @@ export class GroqProvider implements AIProvider {
           if (trimmed.startsWith('data: ')) {
             try {
               const parsed = JSON.parse(trimmed.slice(6));
+              if (typeof parsed.usage?.prompt_tokens === 'number') promptTokens = parsed.usage.prompt_tokens;
+              if (typeof parsed.usage?.completion_tokens === 'number') completionTokens = parsed.usage.completion_tokens;
               const delta = parsed.choices?.[0]?.delta?.content || '';
               if (delta) {
                 fullText += delta;
+                emittedAnyToken = true;
                 onChunk(delta);
               }
             } catch {
@@ -152,8 +161,9 @@ export class GroqProvider implements AIProvider {
         }
       }
 
-      return { content: fullText };
-    } catch {
+      return { content: fullText, promptTokens, completionTokens };
+    } catch (error) {
+      if (emittedAnyToken) throw error;
       console.warn('[GroqProvider] Direct fetch stream failed; trying OpenAI SDK fallback.');
 
       // Fallback: OpenAI client stream
@@ -168,18 +178,26 @@ export class GroqProvider implements AIProvider {
         temperature: options.temperature ?? 0.7,
         max_tokens: options.maxTokens ?? 2048,
         stream: true as const,
-      });
+        stream_options: { include_usage: true },
+      }, options.signal ? { signal: options.signal } : undefined);
 
       let fullText = '';
+      let promptTokens: number | undefined;
+      let completionTokens: number | undefined;
       for await (const chunk of stream) {
+        if (chunk.usage) {
+          promptTokens = chunk.usage.prompt_tokens;
+          completionTokens = chunk.usage.completion_tokens;
+        }
         const delta = chunk.choices[0]?.delta?.content || '';
         if (delta) {
           fullText += delta;
+          emittedAnyToken = true;
           onChunk(delta);
         }
       }
 
-      return { content: fullText };
+      return { content: fullText, promptTokens, completionTokens };
     }
   }
 

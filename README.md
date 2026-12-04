@@ -9,7 +9,7 @@ Engineered with React Native (Expo SDK 52, Expo Router v4) for Android Google Pl
 ## 🌟 Core System Highlights
 
 - **Zero Fake Data Policy**: 100% real database records, real vector embeddings, real canonical corpus ingestion, and real AI provider streaming. If credentials or external APIs are unavailable, the application fails cleanly (HTTP 503 / graceful retry banner) rather than faking scripture or conversation.
-- **Canonical Mahabharata Grounding**: Grounded exclusively in the supplied 18 Parvas and 18 chapters of the Bhagavad Gita. Quotes are verified and classified as `DIRECT_QUOTE`, `PARAPHRASE`, or `KRISHNA_INSPIRED_GUIDANCE`. Unknown topics trigger transparent knowledge-gap acknowledgments.
+- **Canonical Mahabharata Grounding**: The canonical imported Mahabharata source is Ramesh Menon's *The Complete Mahabharata*, Volumes 1-12; verified Bhagavad Gita verses retain their own provenance. Quotes are verified and classified as `DIRECT_QUOTE`, `PARAPHRASE`, or `KRISHNA_INSPIRED_GUIDANCE`. Unknown topics trigger transparent knowledge-gap acknowledgments.
 - **Krishna Persona**: A calm, profound, compassionate conversational mentor. Never a generic motivational speaker, never an algorithmic search engine. Does not mechanically force scripture into mundane queries (breakfast, weather), and uses affectionate addresses (such as "Parth") contextually and sparingly without assuming it as a fake database user identity.
 - **Enterprise-Grade Security & Isolation**: Server-enforced user authorization across conversations, messages, memories, and preferences. Privacy-preserving telemetry that never logs passwords, JWTs, or raw conversation text.
 
@@ -79,9 +79,10 @@ npm --workspace=services/api run migrate
 
 ### 4. Ingest Canonical Mahabharata Corpus
 ```bash
-# Validate and ingest Bhagavad Gita and epic corpus into pgvector
-npm --workspace=services/api run ingest:corpus
+# Ingest and index the canonical Ramesh Menon 12-volume source into PostgreSQL/pgvector
+npm run ingest:full
 ```
+`npm run ingest:corpus` seeds derived structural metadata. The separate `npm run ingest:debroy` command imports Bibek Debroy as an alternate edition; it is not the canonical full-ingestion path or benchmark source.
 
 ### 5. Start Backend API Server
 ```bash

@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity, SafeAreaView, Image } from 'r
 import { useRouter } from 'expo-router';
 import { darkTheme } from '../../theme/colors';
 import { checkBackendHealth } from '../../lib/api-client';
+import { useAuthStore } from '../../store/auth.store';
 
 export function ErrorBoundary({ error, retry }: { error: Error; retry: () => void }) {
   return (
@@ -20,10 +21,14 @@ export function ErrorBoundary({ error, retry }: { error: Error; retry: () => voi
 
 export default function OnboardingScreen() {
   const router = useRouter();
+  const token = useAuthStore((s) => s.token);
 
   React.useEffect(() => {
     checkBackendHealth().catch(() => {});
-  }, []);
+    if (token) {
+      router.replace('/chat');
+    }
+  }, [token]);
 
   const handleStart = () => {
     router.push('/(auth)/login');

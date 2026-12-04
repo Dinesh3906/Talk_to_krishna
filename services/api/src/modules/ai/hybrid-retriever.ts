@@ -3,6 +3,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { pool } from '../../db/index.js';
 import type { PoolClient } from 'pg';
+import { RetrievalResultCache } from './retrieval-result-cache.js';
 
 export interface RetrievedPassage {
   id: string;
@@ -182,6 +183,7 @@ export class HybridRetriever {
   private static gitaCache: CachedGitaVerse[] | null = null;
   private static gitaCachePromise: Promise<CachedGitaVerse[]> | null = null;
   private static readonly embeddingCache = new Map<string, number[]>();
+  private static readonly retrievalResultCache = new RetrievalResultCache<HybridRetrievalResult>(500, 5 * 60_000);
   private static gitaLoadPath: 'database' | 'canonical_disk' | 'none' = 'none';
   private static gitaFallbackReason?: string;
   private static gitaDatabaseLatencyMs = 0;
@@ -216,6 +218,7 @@ export class HybridRetriever {
     params: any[] = [],
     timeoutMs = 8000,
     onTiming?: (timing: DatabaseQueryTiming) => void,
+    injectTestTimeout = false,
   ): Promise<any> {
     const started = performance.now();
     const timing: DatabaseQueryTiming = {
@@ -233,6 +236,10 @@ export class HybridRetriever {
     let operationTimer: ReturnType<typeof setTimeout> | undefined;
     let pendingConnect: Promise<PoolClient> | undefined;
     try {
+      if (injectTestTimeout) {
+        timing.timedOut = true;
+        throw Object.assign(new Error(`Database retrieval exceeded ${timeoutMs}ms wall-clock budget (deterministic test timeout).`), { code: 'ETIMEDOUT' });
+      }
       const acquisitionStarted = performance.now();
       pendingConnect = pool.connect();
       client = await Promise.race([
@@ -636,9 +643,46 @@ export class HybridRetriever {
     extractedThemes: string[] = [],
     limit: number = 3,
     thematicKeywords: string[] = [],
-    previouslyUsed?: PreviouslyUsedEvidence
+    previouslyUsed?: PreviouslyUsedEvidence,
+    options?: { faultInjection?: 'db_timeout' },
   ): Promise<HybridRetrievalResult> {
     const startTime = Date.now();
+    const cacheKeyParts = [
+      queryText.toLowerCase().trim().replace(/\s+/g, ' '),
+      extractedCharacters.map(value => value.toLowerCase().trim()),
+      extractedThemes.map(value => value.toLowerCase().trim()),
+      limit,
+      thematicKeywords.map(value => value.toLowerCase().trim()),
+      previouslyUsed || null,
+    ];
+    if (!options?.faultInjection) {
+      const cached = this.retrievalResultCache.get(cacheKeyParts);
+      if (cached) {
+        return {
+          ...cached,
+          retrievalLatencyMs: Date.now() - startTime,
+          retrievalPath: 'cache',
+          databaseLatencyMs: 0,
+          fallbackUsed: false,
+          fallbackReason: undefined,
+          timings: {
+            entityExtractionMs: 0,
+            embeddingMs: 0,
+            gitaSearchMs: 0,
+            mbQueryMs: 0,
+            rerankingMs: 0,
+            queryConstructionMs: 0,
+            connectionAcquisitionMs: 0,
+            databaseRoundTripMs: 0,
+            rowRetrievalMs: 0,
+            diskFallbackMs: 0,
+            citationConstructionMs: 0,
+            databaseTimeout: false,
+            poolWaitingCount: pool.waitingCount,
+          },
+        };
+      }
+    }
     let databaseLatencyMs = 0;
     let mahabharataFallbackUsed = false;
     let mahabharataFallbackReason: string | undefined;
@@ -1139,7 +1183,7 @@ export class HybridRetriever {
               databaseRoundTripMs += timing.databaseRoundTripMs;
               rowRetrievalMs += timing.rowRetrievalMs;
               databaseTimeout ||= timing.timedOut;
-            });
+            }, options?.faultInjection === 'db_timeout');
             databaseLatencyMs += Date.now() - mbQueryStarted;
 
             for (const r of mbRes.rows) {
@@ -1244,7 +1288,7 @@ export class HybridRetriever {
               databaseRoundTripMs += timing.databaseRoundTripMs;
               rowRetrievalMs += timing.rowRetrievalMs;
               databaseTimeout ||= timing.timedOut;
-            });
+            }, options?.faultInjection === 'db_timeout');
             databaseLatencyMs += Date.now() - mbQueryStarted;
 
             for (const r of mbLexRes.rows) {
@@ -1665,7 +1709,7 @@ export class HybridRetriever {
             ? 'evidence_selected'
             : 'below_threshold';
 
-      return {
+      const retrievalResult: HybridRetrievalResult = {
         passages: corpusDoesNotEstablish ? [] : finalPassages,
         corpusDoesNotEstablish,
         retrievalLatencyMs: Date.now() - startTime,
@@ -1701,6 +1745,10 @@ export class HybridRetriever {
           poolWaitingCount: pool.waitingCount,
         },
       };
+      if (!options?.faultInjection && retrievalResult.hasSufficientEvidence && retrievalResult.passages.length > 0) {
+        this.retrievalResultCache.set(cacheKeyParts, retrievalResult);
+      }
+      return retrievalResult;
     } catch (err: any) {
       console.error('[HybridRetriever Error]: Retrieval failed.', err?.message || err, err?.stack, {
         errorCode: typeof err?.code === 'string' && /^[A-Z0-9_]{2,32}$/.test(err.code) ? err.code : 'UNKNOWN',

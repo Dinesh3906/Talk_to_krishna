@@ -2,6 +2,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
 import { FullCorpusIngester } from './full-corpus-ingester.js';
+import { CANONICAL_MAHABHARATA_SOURCE, verifyCanonicalMahabharataFile } from './canonical-mahabharata-source.js';
 import { pool } from '../../db/index.js';
 
 dotenv.config();
@@ -10,12 +11,15 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 async function main() {
-  const pdfPath = path.resolve(__dirname, '../../../../../The Complete Mahabharata Volume 1-12.pdf');
+  // Canonical full-corpus path, aligned with docs/architecture/source-of-truth.md.
+  const pdfPath = path.resolve(__dirname, '../../../../../', CANONICAL_MAHABHARATA_SOURCE.fileName);
   console.log('====================================================');
-  console.log('STARTING FULL MAHABHARATA CORPUS INGESTION (6,808 PAGES)');
+  console.log(`STARTING CANONICAL RAMESH MENON CORPUS INGESTION (${CANONICAL_MAHABHARATA_SOURCE.pageCount.toLocaleString()} PAGES)`);
   console.log('====================================================');
 
   try {
+    const verifiedSha256 = await verifyCanonicalMahabharataFile(pdfPath);
+    console.log(`Verified canonical source SHA-256: ${verifiedSha256}`);
     const result = await FullCorpusIngester.ingestCorpus(pdfPath);
     console.log('====================================================');
     console.log('STAGE 1 COMPLETE: PARENT PAGES INGESTED!');

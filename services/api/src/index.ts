@@ -8,6 +8,7 @@ import authRouter from './modules/auth/auth.controller.js';
 import userRouter from './modules/user/user.controller.js';
 import chatRouter from './modules/chat/chat.controller.js';
 import sourcesRouter from './modules/sources/sources.controller.js';
+import monetizationRouter from './modules/credits/monetization.controller.js';
 import { pool } from './db/index.js';
 import { assertAuthSecretsConfigured } from './modules/auth/auth-config.js';
 import { startApiAfterSchemaCheck } from './server-startup.js';
@@ -17,6 +18,7 @@ dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 4000;
+const HOST = process.env.API_HOST || '0.0.0.0';
 const allowedOrigins = parseAllowedOrigins(process.env.CORS_ALLOWED_ORIGINS);
 
 // Security & Middlewares
@@ -31,7 +33,12 @@ app.use(cors({
   },
   credentials: true,
 }));
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({
+  limit: '1mb',
+  verify: (req, _res, buf) => {
+    (req as any).rawBody = buf;
+  },
+}));
 
 // Global rate limiter (300 requests per 15 min window)
 const globalLimiter = rateLimit({
@@ -111,6 +118,7 @@ app.use('/api/v1/auth', authLimiter, authRouter);
 app.use('/api/v1/user', userRouter);
 app.use('/api/v1/conversations', chatRouter);
 app.use('/api/v1/sources', sourcesRouter);
+app.use('/api/v1', monetizationRouter);
 
 // Safe global error handler (never leaks stack traces to end users)
 app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
@@ -126,8 +134,8 @@ const portNum = Number(PORT);
 if (process.env.NODE_ENV !== 'test') {
   void (async () => {
     assertAuthSecretsConfigured();
-    await startApiAfterSchemaCheck(pool, () => app.listen(portNum, '0.0.0.0', () => {
-      console.log(`[Talk to Krishna API] Server listening on 0.0.0.0:${portNum}`);
+    await startApiAfterSchemaCheck(pool, () => app.listen(portNum, HOST, () => {
+      console.log(`[Talk to Krishna API] Server listening on ${HOST}:${portNum}`);
     }));
   })().catch(async (startupError: any) => {
     console.error('[Talk to Krishna API] Startup validation failed:', startupError?.message || startupError);

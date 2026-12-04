@@ -16,7 +16,7 @@ async function main() {
     }
   }
 
-  console.log(`[Debroy CLI] Starting ingestion (maxPages: ${maxPages || 'ALL'}, batchSize: ${batchSize})...`);
+  console.log(`[Debroy CLI] Starting optional alternate-edition ingestion (not the canonical benchmark source; maxPages: ${maxPages || 'ALL'}, batchSize: ${batchSize})...`);
   const start = Date.now();
 
   try {

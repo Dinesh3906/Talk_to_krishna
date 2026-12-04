@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
 import { loadMigrationManifest, validateMigrationIdentities } from '../migration-manifest.js';
-import { runMigrations, resolveMigrationTarget, MigrationClient, MigrationPool } from '../migrate.js';
+import { runMigrations, inspectMigrationStatus, resolveMigrationTarget, MigrationClient, MigrationPool } from '../migrate.js';
 import { startApiAfterSchemaCheck } from '../../server-startup.js';
 
 const syntheticTarget = {
@@ -149,5 +149,20 @@ describe('safe migration execution', () => {
       },
     }, () => { didListen = true; })).rejects.toThrow(/checksum mismatch/);
     expect(didListen).toBe(false);
+  });
+
+  it('inspects pending migrations using strictly read-only SQL', async () => {
+    setSyntheticTarget();
+    const manifest = loadMigrationManifest();
+    const prior = manifest.slice(0, -1).map(({ file, sha256 }) => ({ version: file, checksum: sha256 }));
+    const fake = fakePool(prior);
+
+    const report = await inspectMigrationStatus(fake.pool);
+
+    expect(report.ledgerExists).toBe(true);
+    expect(report.applied).toEqual(manifest.slice(0, -1).map((entry) => entry.file));
+    expect(report.pending).toEqual([manifest[manifest.length - 1].file]);
+    expect(fake.calls[0]).toBe('BEGIN TRANSACTION READ ONLY');
+    expect(fake.calls.some((sql) => /^(CREATE|ALTER|INSERT|UPDATE|DELETE|DROP)\b/i.test(sql.trim()))).toBe(false);
   });
 });

@@ -74,13 +74,18 @@ export async function checkBackendHealth(testUrl?: string): Promise<{
 }
 
 let authToken: string | null = null;
+let authTokenGetter: (() => string | null) | null = null;
 
 export function setApiAuthToken(token: string | null) {
   authToken = token;
 }
 
+export function setApiAuthTokenGetter(getter: () => string | null) {
+  authTokenGetter = getter;
+}
+
 export function getApiAuthToken(): string | null {
-  return authToken;
+  return authToken || (authTokenGetter ? authTokenGetter() : null);
 }
 
 export type SanctuaryErrorCode =
@@ -92,12 +97,14 @@ export type SanctuaryErrorCode =
   | 'RATE_LIMIT'
   | 'AUTH_ERROR'
   | 'SERVER_ERROR'
-  | 'EMPTY_RESPONSE';
+  | 'EMPTY_RESPONSE'
+  | 'INSUFFICIENT_CREDITS';
 
 export class SanctuaryError extends Error {
   constructor(
     public readonly code: SanctuaryErrorCode,
-    message: string
+    message: string,
+    public readonly details?: Record<string, unknown>,
   ) {
     super(message);
     this.name = 'SanctuaryError';
@@ -112,8 +119,9 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
     ...(options.headers as Record<string, string>),
   };
 
-  if (authToken) {
-    headers['Authorization'] = `Bearer ${authToken}`;
+  const token = getApiAuthToken();
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
   }
 
   let response: Response;
@@ -130,6 +138,8 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
     let errorCode: SanctuaryErrorCode = 'SERVER_ERROR';
     let errorMessage = `Request failed with status ${response.status}`;
 
+    if (response.status === 402) errorCode = 'INSUFFICIENT_CREDITS';
+
     if (response.status === 504) {
       errorCode = 'TIMEOUT';
       errorMessage = 'The Sanctuary took too long to complete the reflection. Please try again.';
@@ -144,6 +154,7 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
       errorMessage = 'Authentication expired. Please sign in again.';
     }
 
+    let errorDetails: Record<string, unknown> | undefined;
     try {
       const errorJson = await response.json();
       if (errorJson?.error?.message) {
@@ -152,10 +163,11 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
       if (errorJson?.error?.code) {
         errorCode = errorJson.error.code as SanctuaryErrorCode;
       }
+      if (errorJson?.error) errorDetails = errorJson.error;
     } catch {
       // Ignored if response is not json
     }
-    throw new SanctuaryError(errorCode, errorMessage);
+    throw new SanctuaryError(errorCode, errorMessage, errorDetails);
   }
 
   const json = await response.json();
@@ -177,12 +189,13 @@ export async function streamChatMessage(
   xhr.open('POST', url, true);
   xhr.setRequestHeader('Content-Type', 'application/json');
   xhr.setRequestHeader('Accept', 'text/event-stream, application/json');
-  if (authToken) {
-    xhr.setRequestHeader('Authorization', `Bearer ${authToken}`);
+  const streamToken = getApiAuthToken();
+  if (streamToken) {
+    xhr.setRequestHeader('Authorization', `Bearer ${streamToken}`);
   }
 
-  // 45 second timeout for chat stream
-  xhr.timeout = 45000;
+  // Allow cold starts and long model generations to complete.
+  xhr.timeout = 120000;
 
   let seenBytes = 0;
   const decoder = new SseJsonDecoder();
@@ -191,7 +204,10 @@ export async function streamChatMessage(
     for (const chunk of chunks) {
       if (chunk.type === 'error') {
         const code = (chunk.errorCode as SanctuaryErrorCode) || 'MODEL_ERROR';
-        onError(new SanctuaryError(code, chunk.error || 'Krishna’s reflection could not be generated.'));
+        onError(new SanctuaryError(code, chunk.error || 'Krishna’s reflection could not be generated.', {
+          requiredCredits: chunk.requiredCredits,
+          remainingCredits: chunk.remainingCredits,
+        }));
         return false;
       }
       onChunk(chunk);

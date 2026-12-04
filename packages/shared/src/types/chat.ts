@@ -188,6 +188,14 @@ export interface StreamChunk {
     generationLatencyMs?: number;
     modelFirstTokenLatencyMs?: number;
     firstVisibleTextLatencyMs?: number;
+    promptTokens?: number;
+    completionTokens?: number;
+    provider?: string;
+    model?: string;
+    faultInjection?: { scenario: 'db_timeout' | 'provider_timeout'; confirmed: boolean };
+    cacheHit?: boolean;
+    retryCount?: number;
+    fallbackUsed?: boolean;
     retrievalStatus?: string;
     retrievalPath?: string;
     citationValidationStatus?: 'passed' | 'no_scriptural_claims' | 'failed';
@@ -200,6 +208,9 @@ export interface StreamChunk {
     model: string;
     requestId: string;
     totalLatencyMs: number;
+    promptTokens?: number;
+    completionTokens?: number;
+    cacheHit?: boolean;
   };
   debug?: {
     intent?: string;
@@ -212,12 +223,14 @@ export interface StreamChunk {
   };
   error?: string;
   errorCode?: string;
+  requiredCredits?: number;
+  remainingCredits?: number;
 }
 
 // Zod Schemas for Validation
 export const SendMessageSchema = z.object({
   conversationId: z.string().uuid().optional(),
-  content: z.string().min(1, 'Message cannot be empty').max(4000, 'Message exceeds 4000 characters'),
+  content: z.string().min(1, 'Message cannot be empty').max(500, 'Message exceeds 500 characters'),
   preferredName: z.string().max(50).optional(),
 });
 
@@ -225,7 +238,7 @@ export type SendMessageDto = z.infer<typeof SendMessageSchema>;
 
 export const CreateConversationSchema = z.object({
   title: z.string().min(1).max(255).optional(),
-  initialMessage: z.string().min(1).max(4000).optional(),
+  initialMessage: z.string().min(1).max(500).optional(),
 });
 
 export type CreateConversationDto = z.infer<typeof CreateConversationSchema>;

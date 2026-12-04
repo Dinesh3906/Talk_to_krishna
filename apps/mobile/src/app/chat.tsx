@@ -40,6 +40,9 @@ import {
 import { Message, Citation } from '@talk-to-krisna/shared';
 import { KrishnaAvatar } from '../components/KrishnaAvatar';
 import { sanitizeConversationalText } from '../lib/sanitizer';
+import { useCreditStore } from '../store/credit.store';
+import { CreditsPill } from '../components/CreditsPill';
+import { CreditStoreModal } from '../components/CreditStoreModal';
 
 const STARTER_PROMPTS = [
   {
@@ -66,6 +69,9 @@ const STARTER_PROMPTS = [
 
 export default function DirectChatScreen() {
   const user = useAuthStore((s) => s.user);
+  const initializeWallet = useCreditStore((s) => s.initializeWallet);
+  const isStoreOpen = useCreditStore((s) => s.isStoreOpen);
+  const closeStore = useCreditStore((s) => s.closeStore);
   const {
     conversations,
     activeConversation,
@@ -85,6 +91,10 @@ export default function DirectChatScreen() {
   const [daanPetiOpen, setDaanPetiOpen] = useState(false);
   const [selectedCitation, setSelectedCitation] = useState<Citation | null>(null);
   const flatListRef = useRef<FlatList>(null);
+
+  useEffect(() => {
+    void initializeWallet().catch(() => undefined);
+  }, [initializeWallet]);
 
   useEffect(() => {
     fetchConversations();
@@ -191,6 +201,7 @@ export default function DirectChatScreen() {
         visible={daanPetiOpen}
         onClose={() => setDaanPetiOpen(false)}
       />
+      <CreditStoreModal visible={isStoreOpen} onClose={closeStore} />
 
       {/* Top Navigation Bar (ChatGPT / Gemini style) */}
       <View style={styles.topBar}>
@@ -224,6 +235,7 @@ export default function DirectChatScreen() {
           </View>
         </View>
 
+        <CreditsPill />
         {messages.length > 0 ? (
           <TouchableOpacity
             style={styles.iconButton}
@@ -391,24 +403,27 @@ export default function DirectChatScreen() {
               value={inputMessage}
               onChangeText={setInputMessage}
               multiline
-              maxLength={2000}
+              maxLength={500}
               editable={!isStreaming}
             />
-            <TouchableOpacity
-              style={[
-                styles.sendButton,
-                (!inputMessage.trim() || isStreaming) && styles.sendButtonDisabled,
-              ]}
-              onPress={() => handleSendMessage()}
-              disabled={!inputMessage.trim() || isStreaming}
-              activeOpacity={0.8}
-            >
-              {isStreaming ? (
-                <ActivityIndicator size="small" color="#0B0F19" />
-              ) : (
-                <Send size={16} color="#0B0F19" />
-              )}
-            </TouchableOpacity>
+            <View style={styles.sendColumn}>
+              <Text style={styles.characterCounter}>{inputMessage.length}/500</Text>
+              <TouchableOpacity
+                style={[
+                  styles.sendButton,
+                  (!inputMessage.trim() || isStreaming) && styles.sendButtonDisabled,
+                ]}
+                onPress={() => handleSendMessage()}
+                disabled={!inputMessage.trim() || isStreaming}
+                activeOpacity={0.8}
+              >
+                {isStreaming ? (
+                  <ActivityIndicator size="small" color="#0B0F19" />
+                ) : (
+                  <Send size={16} color="#0B0F19" />
+                )}
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
       </KeyboardAvoidingView>
@@ -718,6 +733,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#475569',
     opacity: 0.5,
   },
+  sendColumn: { alignItems: 'center', gap: 3, marginBottom: 1 },
+  characterCounter: { color: darkTheme.textMuted, fontSize: 9, fontWeight: '600' },
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.7)',

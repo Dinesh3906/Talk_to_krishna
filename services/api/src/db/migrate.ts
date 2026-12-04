@@ -118,37 +118,89 @@ function assertAppliedMigrationsAreKnown(
   }
 }
 
-export async function runMigrations(providedPool?: MigrationPool): Promise<void> {
-  const target = resolveMigrationTarget();
-  const manifest = loadMigrationManifest();
-  const targetIsLocal = ['localhost', '127.0.0.1', '::1'].includes(new URL(target.databaseUrl).hostname.replace(/^\[|\]$/g, '').toLowerCase());
-  const migrationPool = providedPool || new pg.Pool({
-    connectionString: target.databaseUrl,
+export interface MigrationStatusReport {
+  environment: MigrationEnvironment;
+  target: string;
+  ledgerExists: boolean;
+  applied: string[];
+  pending: string[];
+}
+
+function createMigrationPool(databaseUrl: string): MigrationPool {
+  const targetIsLocal = ['localhost', '127.0.0.1', '::1'].includes(
+    new URL(databaseUrl).hostname.replace(/^\[|\]$/g, '').toLowerCase(),
+  );
+  return new pg.Pool({
+    connectionString: databaseUrl,
     ssl: targetIsLocal ? false : { rejectUnauthorized: true },
     max: 1,
     connectionTimeoutMillis: 10000,
     statement_timeout: 60000,
   });
+}
+
+async function readLedgerState(
+  client: MigrationClient,
+  manifest: MigrationManifestEntry[],
+): Promise<{ ledgerExists: boolean; hasChecksumColumn: boolean; appliedRows: Array<Record<string, any>> }> {
+  const ledgerResult = await client.query("SELECT to_regclass('public._schema_migrations') AS ledger");
+  const ledgerExists = Boolean(ledgerResult.rows[0]?.ledger);
+  if (!ledgerExists) {
+    return { ledgerExists: false, hasChecksumColumn: false, appliedRows: [] };
+  }
+  const columnResult = await client.query(
+    "SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = '_schema_migrations'",
+  );
+  const hasChecksumColumn = columnResult.rows.some((row) => row.column_name === 'checksum');
+  const selectedColumns = hasChecksumColumn ? 'version, checksum' : 'version';
+  const appliedResult = await client.query(`SELECT ${selectedColumns} FROM public._schema_migrations ORDER BY version`);
+  assertAppliedMigrationsAreKnown(appliedResult.rows, manifest);
+  return { ledgerExists: true, hasChecksumColumn, appliedRows: appliedResult.rows };
+}
+
+export async function inspectMigrationStatus(providedPool?: MigrationPool): Promise<MigrationStatusReport> {
+  const target = resolveMigrationTarget();
+  const manifest = loadMigrationManifest();
+  const migrationPool = providedPool || createMigrationPool(target.databaseUrl);
+
+  console.log('[Migration Runner] Checking target.', { environment: target.environment, target: target.name });
+  let client: MigrationClient | undefined;
+  try {
+    client = await migrationPool.connect();
+    await client.query('BEGIN TRANSACTION READ ONLY');
+    try {
+      const { ledgerExists, appliedRows } = await readLedgerState(client, manifest);
+      await client.query('COMMIT');
+      const applied = appliedRows.map((row) => String(row.version));
+      const appliedSet = new Set(applied);
+      const pending = manifest.filter((entry) => !appliedSet.has(entry.file)).map((entry) => entry.file);
+      console.log('[Migration Runner] Read-only check complete.', {
+        target: target.name,
+        ledgerExists,
+        appliedCount: applied.length,
+        pending,
+      });
+      return { environment: target.environment, target: target.name, ledgerExists, applied, pending };
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      throw error;
+    }
+  } finally {
+    client?.release();
+    if (!providedPool) await migrationPool.end?.();
+  }
+}
+
+export async function runMigrations(providedPool?: MigrationPool): Promise<void> {
+  const target = resolveMigrationTarget();
+  const manifest = loadMigrationManifest();
+  const migrationPool = providedPool || createMigrationPool(target.databaseUrl);
 
   console.log('[Migration Runner] Selected target.', { environment: target.environment, target: target.name });
   let client: MigrationClient | undefined;
   try {
     client = await migrationPool.connect();
-    const ledgerResult = await client.query("SELECT to_regclass('public._schema_migrations') AS ledger");
-    const ledgerExists = Boolean(ledgerResult.rows[0]?.ledger);
-    let appliedRows: Array<Record<string, any>> = [];
-    let hasChecksumColumn = false;
-
-    if (ledgerExists) {
-      const columnResult = await client.query(
-        "SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = '_schema_migrations'",
-      );
-      hasChecksumColumn = columnResult.rows.some((row) => row.column_name === 'checksum');
-      const selectedColumns = hasChecksumColumn ? 'version, checksum' : 'version';
-      const appliedResult = await client.query(`SELECT ${selectedColumns} FROM public._schema_migrations ORDER BY version`);
-      appliedRows = appliedResult.rows;
-      assertAppliedMigrationsAreKnown(appliedRows, manifest);
-    }
+    const { ledgerExists, hasChecksumColumn, appliedRows } = await readLedgerState(client, manifest);
 
     if (!ledgerExists) {
       await client.query(`
@@ -158,7 +210,6 @@ export async function runMigrations(providedPool?: MigrationPool): Promise<void>
           checksum CHAR(64)
         );
       `);
-      hasChecksumColumn = true;
     } else if (!hasChecksumColumn) {
       await client.query('ALTER TABLE public._schema_migrations ADD COLUMN checksum CHAR(64)');
       console.warn('[Migration Runner] Existing migration rows have no stored checksums; their historical file contents cannot be verified.');
@@ -196,7 +247,9 @@ export async function runMigrations(providedPool?: MigrationPool): Promise<void>
 
 const __filename = fileURLToPath(import.meta.url);
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename)) {
-  runMigrations().catch((error: any) => {
+  const isCheckOnly = process.argv.includes('--check');
+  const task = isCheckOnly ? inspectMigrationStatus() : runMigrations();
+  task.catch((error: any) => {
     const code = typeof error?.code === 'string' && /^[A-Z0-9_-]{1,16}$/.test(error.code) ? error.code : undefined;
     console.error('[Migration Runner] Failed. Database URL and query details were withheld.', { code });
     process.exitCode = 1;

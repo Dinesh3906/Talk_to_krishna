@@ -3,6 +3,7 @@ import path from 'path';
 import pdf from 'pdf-parse';
 import { pool } from '../../db/index.js';
 import { defaultEmbeddingProvider } from '../ai/providers/bge-embedding.provider.js';
+import { CANONICAL_MAHABHARATA_SOURCE } from './canonical-mahabharata-source.js';
 
 export interface IngestionProgress {
   totalPages: number;
@@ -78,15 +79,15 @@ export class FullCorpusIngester {
 
     // 2. Ensure canonical source record exists
     let sourceRes = await pool.query(`
-      SELECT id FROM mahabharata_sources WHERE source_type = 'pdf_volume' LIMIT 1;
-    `);
+      SELECT id FROM mahabharata_sources WHERE title = $1 AND source_type = $2 LIMIT 1;
+    `, [CANONICAL_MAHABHARATA_SOURCE.title, CANONICAL_MAHABHARATA_SOURCE.databaseSourceType]);
     let sourceId: string;
     if (sourceRes.rows.length === 0) {
       const ins = await pool.query(`
         INSERT INTO mahabharata_sources (title, volume_parva, source_type)
-        VALUES ('The Complete Mahabharata Volume 1-12 (Translation by Ramesh Menon)', 'All 18 Parvas (Complete 12-Volume Edition)', 'pdf_volume')
+        VALUES ($1, 'All 18 Parvas (Complete 12-Volume Edition)', $2)
         RETURNING id;
-      `);
+      `, [CANONICAL_MAHABHARATA_SOURCE.title, CANONICAL_MAHABHARATA_SOURCE.databaseSourceType]);
       sourceId = ins.rows[0].id;
     } else {
       sourceId = sourceRes.rows[0].id;
@@ -94,8 +95,8 @@ export class FullCorpusIngester {
 
     // 2b. Check for already ingested pages to enable resuming
     const existingRes = await pool.query(`
-      SELECT section FROM mahabharata_chunks WHERE source_type = 'pdf_volume';
-    `);
+      SELECT section FROM mahabharata_chunks WHERE source_id = $1 AND source_type = $2;
+    `, [sourceId, CANONICAL_MAHABHARATA_SOURCE.databaseSourceType]);
     const ingestedPages = new Set<number>();
     for (const row of existingRes.rows) {
       const match = row.section?.match(/Page\s+(\d+)/i);

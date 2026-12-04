@@ -1,13 +1,55 @@
 import { Router, Request, Response } from 'express';
 import { authMiddleware } from '../auth/auth.middleware.js';
 import { UpdatePreferencesSchema } from '@talk-to-krisna/shared';
-import { db } from '../../db/index.js';
+import { db, pool } from '../../db/index.js';
 import { users, userProfiles, userMemories } from '../../db/schema.js';
 import { eq, and } from 'drizzle-orm';
+import { CreditService } from '../credits/credit.service.js';
 
 const router = Router();
 
 router.use(authMiddleware);
+
+router.post('/init', async (req: Request, res: Response) => {
+  try {
+    const wallet = await CreditService.initWallet(req.user!.id);
+    return res.status(200).json({ data: wallet });
+  } catch {
+    return res.status(500).json({ error: { code: 'WALLET_INIT_FAILED', message: 'Could not initialize your credit wallet.' } });
+  }
+});
+
+router.get('/credits', async (req: Request, res: Response) => {
+  try {
+    const wallet = await CreditService.getWallet(req.user!.id);
+    return res.status(200).json({ data: wallet });
+  } catch {
+    return res.status(500).json({ error: { code: 'WALLET_FETCH_FAILED', message: 'Could not load your credit balance.' } });
+  }
+});
+
+router.get('/transactions', async (req: Request, res: Response) => {
+  const parsedLimit = Number(req.query.limit ?? 50);
+  const limit = Number.isInteger(parsedLimit) ? Math.max(1, Math.min(parsedLimit, 100)) : 50;
+  try {
+    await CreditService.initWallet(req.user!.id);
+    const result = await pool.query(
+      `SELECT id, amount, transaction_type, description, balance_after, created_at
+       FROM credit_transactions WHERE user_id = $1 ORDER BY created_at DESC LIMIT $2`,
+      [req.user!.id, limit],
+    );
+    return res.status(200).json({ data: result.rows.map((row) => ({
+      id: row.id,
+      amount: Number(row.amount),
+      transactionType: row.transaction_type,
+      description: row.description,
+      balanceAfter: Number(row.balance_after),
+      createdAt: new Date(row.created_at).toISOString(),
+    })) });
+  } catch {
+    return res.status(500).json({ error: { code: 'TRANSACTION_HISTORY_FAILED', message: 'Could not load credit history.' } });
+  }
+});
 
 // Update Preferences & Preferred Name
 router.patch('/preferences', async (req: Request, res: Response) => {

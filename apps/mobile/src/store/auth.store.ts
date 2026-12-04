@@ -1,12 +1,15 @@
 import { create } from 'zustand';
+import { persist, createJSONStorage } from 'zustand/middleware';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { User, UserPreferences, AuthSession, UpdatePreferencesDto, OtpPurpose } from '@talk-to-krisna/shared';
-import { apiFetch, setApiAuthToken } from '../lib/api-client';
+import { apiFetch, setApiAuthToken, setApiAuthTokenGetter } from '../lib/api-client';
 
 interface AuthState {
   user: User | null;
   profile: UserPreferences | null;
   token: string | null;
   isLoading: boolean;
+  isHydrated: boolean;
   error: string | null;
   initialize: () => Promise<void>;
   login: (email: string, pass: string) => Promise<void>;
@@ -27,25 +30,36 @@ interface AuthState {
   logout: () => void;
 }
 
-export const useAuthStore = create<AuthState>((set, get) => ({
-  user: null,
-  profile: null,
-  token: null,
-  isLoading: false,
-  error: null,
+export const useAuthStore = create<AuthState>()(
+  persist(
+    (set, get) => ({
+      user: null,
+      profile: null,
+      token: null,
+      isLoading: false,
+      isHydrated: false,
+      error: null,
 
-  initialize: async () => {
-    const { token } = get();
-    if (!token) return;
+      initialize: async () => {
+        const { token } = get();
+        if (!token) return;
 
-    setApiAuthToken(token);
-    try {
-      const data: { user: User; profile: UserPreferences } = await apiFetch('/auth/me');
-      set({ user: data.user, profile: data.profile, error: null });
-    } catch {
-      get().logout();
-    }
-  },
+        setApiAuthToken(token);
+        try {
+          const data: { user: User; profile: UserPreferences } = await apiFetch('/auth/me');
+          if (data?.user) {
+            set({
+              user: data.user,
+              profile: data.profile || get().profile,
+              error: null,
+            });
+          }
+        } catch (err: any) {
+          // Never log out automatically on network drops, Render cold starts, 401s, or offline mode.
+          // The authenticated session is persistent on device until the user explicitly taps Log Out.
+          console.warn('[AuthStore] Session background refresh could not reach backend; retaining cached session.', err?.message);
+        }
+      },
 
   login: async (email: string, pass: string) => {
     set({ isLoading: true, error: null });
@@ -341,8 +355,34 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
   },
 
-  logout: () => {
-    setApiAuthToken(null);
-    set({ user: null, profile: null, token: null, error: null });
-  },
-}));
+      logout: () => {
+        setApiAuthToken(null);
+        set({ user: null, profile: null, token: null, error: null });
+      },
+    }),
+    {
+      name: 'talk-to-krishna-auth-v1',
+      storage: createJSONStorage(() => AsyncStorage),
+      partialize: (state) => ({
+        user: state.user,
+        profile: state.profile,
+        token: state.token,
+      }),
+      onRehydrateStorage: () => (hydratedState, error) => {
+        if (error) {
+          console.warn('[AuthStore] Failed to rehydrate auth storage:', error);
+        }
+        if (hydratedState?.token) {
+          setApiAuthToken(hydratedState.token);
+        }
+        useAuthStore.setState({ isHydrated: true });
+        if (hydratedState?.token) {
+          // Asynchronously verify session in background without blocking or logging out
+          void useAuthStore.getState().initialize();
+        }
+      },
+    }
+  )
+);
+
+setApiAuthTokenGetter(() => useAuthStore.getState()?.token ?? null);

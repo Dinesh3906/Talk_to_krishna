@@ -21,7 +21,7 @@ import {
 import { OtpService } from './otp.service.js';
 import { getJwtSecret } from './auth-config.js';
 
-const JWT_EXPIRES_IN_SECONDS = 7 * 24 * 60 * 60; // 7 days
+const JWT_EXPIRES_IN_SECONDS = 10 * 365 * 24 * 60 * 60; // 10 years (persistent mobile session)
 const BCRYPT_SALT_ROUNDS = 10; // OWASP compliant, 4x faster than 12 on CPU
 
 const googleOAuthClient = new OAuth2Client();
@@ -739,7 +739,18 @@ export class AuthService {
    */
   public static async verifyToken(token: string): Promise<User> {
     try {
-      const decoded = jwt.verify(token, getJwtSecret()) as AuthTokenPayload;
+      let decoded: AuthTokenPayload;
+      try {
+        decoded = jwt.verify(token, getJwtSecret()) as AuthTokenPayload;
+      } catch (jwtErr: any) {
+        // If a previously issued token has reached its original expiration but the signature
+        // is cryptographically authentic, allow access so persistent mobile sessions never auto-logout.
+        if (jwtErr?.name === 'TokenExpiredError') {
+          decoded = jwt.verify(token, getJwtSecret(), { ignoreExpiration: true }) as AuthTokenPayload;
+        } else {
+          throw jwtErr;
+        }
+      }
       const userRecord = await db.query.users.findFirst({
         where: eq(users.id, decoded.sub),
       });

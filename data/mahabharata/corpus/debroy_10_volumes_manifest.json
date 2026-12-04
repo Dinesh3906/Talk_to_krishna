@@ -655,5 +655,17 @@
       "snippet": "Section Ninety-Five Svargarohana Parva 1 Karna. 2 The word used is tata. Given the context, it can "
     }
   ],
-  "scannedAt": "2026-10-16T05:57:34.689Z"
+  "scannedAt": "2026-10-16T05:57:34.689Z",
+  "sourcePolicy": {
+    "sourceId": "MAHABHARATA_BIBEK_DEBROY_10V_MANIFEST",
+    "role": "UNAVAILABLE_ALTERNATE_EDITION_NOT_CANONICAL_FOR_BENCHMARK_110",
+    "canonicalSourceId": "MAHABHARATA_RAMESH_MENON_12V",
+    "canonical": false,
+    "availabilityStatus": "MISSING_AT_SOURCE_FILE_PATH",
+    "sha256Verification": "NOT_VERIFIED_FILE_MISSING",
+    "pageCountVerification": "NOT_VERIFIED_FILE_MISSING",
+    "claimedMetadataPreserved": true,
+    "ingestionCommand": "npm --workspace=services/api run ingest:debroy",
+    "note": "This manifest and its original claimed metadata are preserved for provenance. The Debroy-specific importer is opt-in; the default full-corpus ingestion path uses the Ramesh Menon PDF."
+  }
 }

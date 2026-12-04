@@ -4,11 +4,61 @@ import { authMiddleware } from '../auth/auth.middleware.js';
 import { db } from '../../db/index.js';
 import { conversations, messages, messageCitations } from '../../db/schema.js';
 import { AIOrchestratorService } from '../ai/ai-orchestrator.service.js';
+import { HybridRetriever } from '../ai/hybrid-retriever.js';
 import { SendMessageSchema, CreateConversationSchema, StreamChunk } from '@talk-to-krisna/shared';
+import { CreditService } from '../credits/credit.service.js';
 
 const router = Router();
 
 router.use(authMiddleware);
+
+type TestFault = 'db_timeout' | 'provider_timeout';
+function testFaultFromRequest(req: Request, allowed: TestFault[]): { value?: TestFault; error?: string } {
+  const requested = req.get('x-test-fault-inject');
+  if (!requested) return {};
+  if (process.env.NODE_ENV !== 'test' || process.env.TALK_TO_KRISHNA_ENABLE_FAULT_INJECTION !== 'true') {
+    return { error: 'TEST_FAULT_INJECTION_DISABLED' };
+  }
+  if (!['db_timeout', 'provider_timeout'].includes(requested) || !allowed.includes(requested as TestFault)) {
+    return { error: 'INVALID_TEST_FAULT_INJECTION' };
+  }
+  return { value: requested as TestFault };
+}
+
+// 0. Direct RAG Retrieval (Evaluation & Benchmark without LLM Generation)
+router.post('/retrieve', async (req: Request, res: Response) => {
+  const { query, limit = 5 } = req.body;
+  if (typeof query !== 'string' || !query.trim() || query.length > 4000 || !Number.isInteger(limit) || limit < 1 || limit > 20) {
+    return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'A query up to 4000 characters and a limit from 1 to 20 are required.' } });
+  }
+  const faultInjection = testFaultFromRequest(req, ['db_timeout']);
+  if (faultInjection.error) return res.status(403).json({ error: { code: faultInjection.error, message: 'Test fault injection is unavailable.' } });
+
+  const start = Date.now();
+  try {
+    const result = await HybridRetriever.retrieve(query, [], [], limit, [], undefined,
+      faultInjection.value === 'db_timeout' ? { faultInjection: 'db_timeout' } : undefined);
+    return res.status(200).json({
+      data: {
+        passages: result.passages,
+        confidence: result.confidence,
+        retrievalLatencyMs: result.retrievalLatencyMs || (Date.now() - start),
+        retrievalStatus: result.retrievalStatus,
+        retrievalPath: result.retrievalPath,
+        hasSufficientEvidence: result.hasSufficientEvidence,
+        corpusDoesNotEstablish: result.corpusDoesNotEstablish,
+        faultInjection: faultInjection.value === 'db_timeout' ? {
+          scenario: 'db_timeout',
+          confirmed: result.timings?.databaseTimeout === true && result.retrievalPath === 'database_timeout_fallback',
+        } : undefined,
+      }
+    });
+  } catch (err: any) {
+    return res.status(500).json({
+      error: { code: 'RETRIEVAL_FAILED', message: 'Retrieval failed. Please try again.' }
+    });
+  }
+});
 
 // 1. List User Conversations
 router.get('/', async (req: Request, res: Response) => {
@@ -217,6 +267,19 @@ router.post('/:id/messages', async (req: Request, res: Response) => {
     });
   }
 
+  const wallet = await CreditService.getWallet(userId);
+  if (wallet.credits < 1) {
+    return res.status(402).json({ error: {
+      code: 'INSUFFICIENT_CREDITS',
+      message: 'You need at least 1 credit to send a chat message.',
+      requiredCredits: 1,
+      remainingCredits: wallet.credits,
+    } });
+  }
+
+  const requestedFault = testFaultFromRequest(req, ['db_timeout', 'provider_timeout']);
+  if (requestedFault.error) return res.status(403).json({ error: { code: requestedFault.error, message: 'Test fault injection is unavailable.' } });
+
   // 1. Save user message in PostgreSQL
   await db.insert(messages).values({
     conversationId,
@@ -232,7 +295,14 @@ router.post('/:id/messages', async (req: Request, res: Response) => {
   res.flushHeaders?.();
 
   let eventSequence = 0;
+  const pendingChunks: StreamChunk[] = [];
+  let clientDisconnected = false;
+  let persistedAssistantId: string | undefined;
+  res.on('close', () => {
+    if (!res.writableEnded) clientDisconnected = true;
+  });
   const sendEvent = (chunk: StreamChunk) => {
+    if (res.destroyed) return;
     res.write(`data: ${JSON.stringify({ ...chunk, eventId: `${conversationId}:${++eventSequence}` })}\n\n`);
     (res as any).flush?.();
   };
@@ -245,8 +315,31 @@ router.post('/:id/messages', async (req: Request, res: Response) => {
       // Only the authenticated profile can authorize personalization; never trust a
       // caller-supplied name in the message body.
       preferredName: req.user?.preferredName,
-      onStreamChunk: sendEvent,
+      onStreamChunk: (chunk) => pendingChunks.push(chunk),
+      faultInjection: requestedFault.value,
     });
+    persistedAssistantId = result.message.id;
+    const cost = Math.max(1, Math.ceil(result.message.content.length / 1000));
+    if (clientDisconnected || res.destroyed) {
+      await db.delete(messages).where(eq(messages.id, result.message.id));
+      return;
+    }
+    const debit = await CreditService.chargeChat(userId, result.message.id, cost);
+    if (!debit.charged) {
+      await db.delete(messages).where(eq(messages.id, result.message.id));
+      sendEvent({
+        type: 'error',
+        error: `This reply needs ${cost} credits.`,
+        errorCode: 'INSUFFICIENT_CREDITS',
+        requiredCredits: cost,
+        remainingCredits: debit.remainingCredits,
+      });
+      res.end();
+      return;
+    }
+    for (const chunk of pendingChunks) {
+      sendEvent(chunk);
+    }
     if (process.env.NODE_ENV === 'test' && process.env.TALK_TO_KRISHNA_EVALUATION_TRACE === 'true') {
       sendEvent({
         type: 'evaluation',
@@ -256,18 +349,25 @@ router.post('/:id/messages', async (req: Request, res: Response) => {
           model: result.auditRecord.model,
           requestId: result.requestId,
           totalLatencyMs: result.totalLatencyMs,
+          promptTokens: (result.auditRecord as any).promptTokens,
+          completionTokens: (result.auditRecord as any).completionTokens,
+          cacheHit: (result.auditRecord as any).cacheHit ?? false,
         },
       });
     }
     res.end();
   } catch (err: any) {
+    persistedAssistantId = persistedAssistantId || pendingChunks.find((chunk) => chunk.type === 'complete')?.message?.id;
+    if (persistedAssistantId) await db.delete(messages).where(eq(messages.id, persistedAssistantId)).catch(() => undefined);
     // Fail cleanly with 503 / error event if AI provider unavailable
-    sendEvent({
-      type: 'error',
-      error: 'The response could not be completed at this moment. Please try again.',
-      errorCode: 'SERVICE_UNAVAILABLE',
-    });
-    res.end();
+    if (!clientDisconnected && !res.destroyed) {
+      sendEvent({
+        type: 'error',
+        error: 'The response could not be completed at this moment. Please try again.',
+        errorCode: err.message?.includes('TIMEOUT') || err.message?.includes('504') ? 'TIMEOUT' : 'SERVICE_UNAVAILABLE',
+      });
+      res.end();
+    }
   }
 });
 

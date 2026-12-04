@@ -2,7 +2,8 @@ import { v4 as uuidv4 } from 'uuid';
 import { eq, desc, asc, and, inArray } from 'drizzle-orm';
 import { db } from '../../db/index.js';
 import { conversations, messages, messageCitations, userProfiles, userMemories, mahabharataChunks } from '../../db/schema.js';
-import { AIProviderFactory } from './ai-provider.factory.js';
+import { AIProviderFactory, streamCompletionWithBoundedRetry } from './ai-provider.factory.js';
+import type { AIProvider } from './ai-provider.interface.js';
 import { IntentClassifier } from './intent-classifier.js';
 import { HybridRetriever, RetrievedPassage, RetrievalCandidateTrace } from './hybrid-retriever.js';
 import { PromptSafetyGuard } from './prompt-safety-guard.js';
@@ -31,6 +32,7 @@ export interface OrchestrationOptions {
   userMessage: string;
   preferredName?: string;
   onStreamChunk?: (chunk: StreamChunk) => void;
+  faultInjection?: 'db_timeout' | 'provider_timeout';
 }
 
 export interface OrchestrationAuditRecord {
@@ -55,9 +57,11 @@ export interface OrchestrationAuditRecord {
     id: string;
     sourceType: string;
     sourceEdition?: string;
+    parva?: string;
     sourceReference: string;
     text: string;
     characters: string[];
+    relevanceScore?: number;
     verseRange?: string;
     speaker?: string;
     listener?: string;
@@ -159,6 +163,10 @@ export class AIOrchestratorService {
     const startTime = Date.now();
     const requestId = uuidv4();
     const { userId, conversationId, userMessage, preferredName } = options;
+    const faultInjectionEnabled = process.env.NODE_ENV === 'test' && process.env.TALK_TO_KRISHNA_ENABLE_FAULT_INJECTION === 'true';
+    if (options.faultInjection && !faultInjectionEnabled) throw new Error('FAULT_INJECTION_DISABLED');
+    let faultInjectionApplied = false;
+    let providerAttemptCount = 0;
 
     const emit = (chunk: StreamChunk) => {
       if (options.onStreamChunk) {
@@ -408,7 +416,8 @@ export class AIOrchestratorService {
           citedEpisodeIds: conversationState.previouslyCitedEpisodeIds,
           mentionedCharacters: conversationState.previouslyMentionedCharacters,
           usedTeachings: conversationState.previouslyUsedTeachings,
-        }
+        },
+        options.faultInjection === 'db_timeout' ? { faultInjection: 'db_timeout' } : undefined,
       );
       retrievedPassages = retrievalResult.passages;
       corpusDoesNotEstablish = retrievalResult.corpusDoesNotEstablish;
@@ -424,6 +433,7 @@ export class AIOrchestratorService {
       fallbackReason = retrievalResult.fallbackReason;
       retrievalStatus = retrievalResult.retrievalStatus || (hasSufficientEvidence ? 'evidence_selected' : 'below_threshold');
       retrievalTimings = retrievalResult.timings;
+      faultInjectionApplied = options.faultInjection === 'db_timeout' && Boolean(retrievalResult.timings?.databaseTimeout) && retrievalResult.retrievalPath === 'database_timeout_fallback';
 
       // For strict factual scripture queries without characters or evidence, mark does not establish.
       // For emotional, philosophical, moral, or guidance queries, retain retrieved passages
@@ -561,7 +571,16 @@ export class AIOrchestratorService {
     let firstVisibleTextLatencyMs: number | undefined;
 
     try {
-      const completionResult = await aiProvider.streamCompletion(
+      const providerForCompletion: AIProvider = options.faultInjection === 'provider_timeout'
+        ? {
+            providerName: aiProvider.providerName,
+            generateCompletion: async () => { throw new Error('Provider timeout (504), deterministic test double.'); },
+            streamCompletion: async () => { throw new Error('Provider timeout (504), deterministic test double.'); },
+            generateEmbeddings: (texts: string[]) => aiProvider.generateEmbeddings(texts),
+          }
+        : aiProvider;
+      const completionResult = await streamCompletionWithBoundedRetry(
+        providerForCompletion,
         {
           messages: chatMessages,
           temperature: 0.7,
@@ -581,8 +600,10 @@ export class AIOrchestratorService {
               emit({ type: 'token', token: cleanToken });
             }
           }
-        }
+        },
+        { maxAttempts: 2, totalDeadlineMs: 10_000, perAttemptTimeoutMs: 4_500, baseBackoffMs: 100 },
       );
+      providerAttemptCount = completionResult.attemptCount || 1;
 
       if (!requiresClaimBuffering) {
         const trailing = streamFilter.flush();
@@ -596,6 +617,8 @@ export class AIOrchestratorService {
     } catch (err: any) {
       const totalLatency = Date.now() - startTime;
       const errMsg = err.message || '';
+      providerAttemptCount = Number.isInteger(err.attemptCount) ? err.attemptCount : Math.max(providerAttemptCount, 1);
+      if (options.faultInjection === 'provider_timeout') faultInjectionApplied = providerAttemptCount === 2;
       let errorCode = 'MODEL_ERROR';
       let userFriendlyError = 'Krishna’s reflection could not be completed at this moment. Please ask again.';
 
@@ -614,6 +637,27 @@ export class AIOrchestratorService {
         type: 'error',
         error: userFriendlyError,
         errorCode,
+      });
+
+      emit({
+        type: 'telemetry',
+        telemetry: {
+          requestId,
+          totalLatencyMs: totalLatency,
+          retrievedChunkCount: retrievedPassages.length,
+          retrievalLatencyMs,
+          generationLatencyMs: Date.now() - generationStartTime,
+          provider: aiProvider.providerName,
+          model: resolveEffectiveModelName(aiProvider.providerName),
+          retryCount: Math.max(0, providerAttemptCount - 1),
+          fallbackUsed,
+          retrievalStatus,
+          retrievalPath,
+          completionStatus: 'failed',
+          faultInjection: faultInjectionEnabled && options.faultInjection && faultInjectionApplied
+            ? { scenario: options.faultInjection, confirmed: true }
+            : undefined,
+        },
       });
 
       await TelemetryService.record({
@@ -698,7 +742,7 @@ export class AIOrchestratorService {
       establishedEntities
     );
 
-    let generationAttempts = 1;
+    let generationAttempts = Math.max(1, providerAttemptCount);
 
     // Controlled Regeneration Loop (Requirement 13)
     // If grounding check fails, regenerate with explicit corrective instruction
@@ -1036,9 +1080,11 @@ export class AIOrchestratorService {
         id: p.id,
         sourceType: p.sourceType,
         sourceEdition: p.sourceEdition,
+        parva: p.parva,
         sourceReference: p.sourceReference,
         text: p.translation,
         characters: p.characters || [],
+        relevanceScore: p.relevanceScore,
         verseRange: p.verseRange,
         speaker: p.speaker,
         listener: p.listener,
@@ -1074,11 +1120,21 @@ export class AIOrchestratorService {
         generationLatencyMs,
         modelFirstTokenLatencyMs,
         firstVisibleTextLatencyMs,
+        promptTokens,
+        completionTokens,
+        provider: aiProvider.providerName,
+        model: resolveEffectiveModelName(aiProvider.providerName),
+        cacheHit: retrievalPath === 'cache',
+        retryCount: Math.max(0, providerAttemptCount - 1),
+        fallbackUsed: fallbackUsed || retrievalPath === 'database_timeout_fallback',
         retrievalStatus,
         retrievalPath,
         citationValidationStatus: quoteResult.hasUngroundedScriptureClaim ? 'failed' : (quoteResult.citations.length > 0 ? 'passed' : 'no_scriptural_claims'),
         insufficientEvidenceReason: !hasSufficientEvidence ? fallbackReason : undefined,
         completionStatus: 'completed',
+        faultInjection: faultInjectionEnabled && options.faultInjection && faultInjectionApplied
+          ? { scenario: options.faultInjection, confirmed: true }
+          : undefined,
       },
     });
 

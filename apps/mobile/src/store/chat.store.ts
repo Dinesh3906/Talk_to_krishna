@@ -1,8 +1,9 @@
 import { create } from 'zustand';
 import { Conversation, Message, Citation, StreamChunk } from '@talk-to-krisna/shared';
-import { apiFetch, streamChatMessage } from '../lib/api-client';
+import { apiFetch, SanctuaryError, streamChatMessage } from '../lib/api-client';
 import { sanitizeConversationalText } from '../lib/sanitizer';
 import { applyAssistantStreamChunk, createAssistantStreamState, toAssistantMessage } from '../lib/assistant-stream-state';
+import { useCreditStore } from './credit.store';
 
 interface ChatState {
   conversations: Conversation[];
@@ -149,6 +150,10 @@ export const useChatStore = create<ChatState>((set, get) => ({
       },
       (err: Error) => {
         if (!isCurrentStream()) return;
+        if (err instanceof SanctuaryError && err.code === 'INSUFFICIENT_CREDITS') {
+          useCreditStore.getState().openStore();
+          void useCreditStore.getState().refreshWallet();
+        }
         set({
           error: err.message,
           isStreaming: false,
@@ -189,6 +194,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
         // Refresh conversation list to update titles and timestamps
         get().fetchConversations();
+        void useCreditStore.getState().refreshWallet();
       }
     );
   },

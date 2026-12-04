@@ -35,6 +35,8 @@ export const users = pgTable('users', {
   preferredName: varchar('preferred_name', { length: 50 }),
   isAnonymous: boolean('is_anonymous').notNull().default(false),
   isVerified: boolean('is_verified').notNull().default(false),
+  credits: integer('credits').notNull().default(0),
+  creditWalletInitializedAt: timestamp('credit_wallet_initialized_at', { withTimezone: true }),
   tokenVersion: integer('token_version').notNull().default(1),
   lastLoginAt: timestamp('last_login_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -89,6 +91,31 @@ export const messages = pgTable('messages', {
   emotionalState: varchar('emotional_state', { length: 50 }),
   reflectionQuestion: text('reflection_question'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const creditTransactions = pgTable('credit_transactions', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  amount: integer('amount').notNull(),
+  transactionType: varchar('transaction_type', { length: 40 }).notNull(),
+  description: varchar('description', { length: 255 }).notNull(),
+  referenceId: text('reference_id'),
+  balanceAfter: integer('balance_after').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const razorpayOrders = pgTable('razorpay_orders', {
+  razorpayOrderId: varchar('razorpay_order_id', { length: 100 }).primaryKey(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  productId: varchar('product_id', { length: 100 }).notNull(),
+  credits: integer('credits').notNull(),
+  amountPaise: integer('amount_paise').notNull(),
+  currency: varchar('currency', { length: 10 }).notNull().default('INR'),
+  status: varchar('status', { length: 30 }).notNull().default('CREATED'),
+  razorpayPaymentId: varchar('razorpay_payment_id', { length: 100 }).unique(),
+  paidAt: timestamp('paid_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
 // Mahabharata Sources Table

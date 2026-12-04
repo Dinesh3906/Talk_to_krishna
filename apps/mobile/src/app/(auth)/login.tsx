@@ -69,6 +69,14 @@ export default function LoginScreen() {
     checkBackendHealth().catch(() => {});
   }, []);
 
+  // If already authenticated with a persistent token, seamlessly route to chat
+  const token = useAuthStore((s) => s.token);
+  useEffect(() => {
+    if (token) {
+      router.replace('/chat');
+    }
+  }, [token]);
+
   // Cooldown countdown timer
   useEffect(() => {
     if (resendCooldown <= 0) return;

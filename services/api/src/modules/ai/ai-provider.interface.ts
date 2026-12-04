@@ -8,6 +8,7 @@ export interface CompletionOptions {
   temperature?: number;
   maxTokens?: number;
   stopSequences?: string[];
+  signal?: AbortSignal;
 }
 
 export interface CompletionResult {
@@ -15,6 +16,7 @@ export interface CompletionResult {
   promptTokens?: number;
   completionTokens?: number;
   finishReason?: string;
+  attemptCount?: number;
 }
 
 export interface AIProvider {

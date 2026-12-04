@@ -1,6 +1,6 @@
 {
   "name": "talk-to-krisna",
-  "version": "3.2.0",
+  "version": "3.2.9",
   "private": true,
   "description": "Production-quality mobile application & RAG conversational AI inspired by Lord Krishna and the Mahabharata",
   "workspaces": [
@@ -23,12 +23,20 @@
     "db:down": "docker compose down",
     "db:migrate": "npm --workspace=services/api run db:migrate",
     "ingest:corpus": "npm --workspace=services/api run ingest:corpus",
+    "ingest:full": "npm --workspace=services/api run ingest:full",
     "ingest:pdf": "npm --workspace=services/api run ingest:pdf",
-    "ingest:child": "npm --workspace=services/api run ingest:child"
+    "ingest:child": "npm --workspace=services/api run ingest:child",
+    "ingest:debroy": "npm --workspace=services/api run ingest:debroy"
   },
   "dependencies": {
     "query-string": "7.1.3",
     "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/react": "~19.0.10",
+    "react": "19.0.0",
+    "react-dom": "19.0.0",
+    "react-native": "0.79.6"
   },
   "keywords": [
     "krishna",

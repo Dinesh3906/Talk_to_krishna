@@ -49,7 +49,7 @@ export class GeminiProvider implements AIProvider {
     const result = await model.generateContent({
       contents,
       systemInstruction: systemMessage ? systemMessage.content : undefined,
-    });
+    }, options.signal ? { signal: options.signal } : undefined);
 
     const response = await result.response;
     const text = response.text();
@@ -86,7 +86,7 @@ export class GeminiProvider implements AIProvider {
     const resultStream = await model.generateContentStream({
       contents,
       systemInstruction: systemMessage ? systemMessage.content : undefined,
-    });
+    }, options.signal ? { signal: options.signal } : undefined);
 
     let fullText = '';
     for await (const chunk of resultStream.stream) {

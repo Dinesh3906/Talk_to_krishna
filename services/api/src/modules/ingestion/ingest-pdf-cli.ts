@@ -5,6 +5,7 @@ import { PDFMahabharataIngester } from './pdf-ingester.js';
 import { db } from '../../db/index.js';
 import { mahabharataChunks, mahabharataSources } from '../../db/schema.js';
 import { AIProviderFactory } from '../ai/ai-provider.factory.js';
+import { CANONICAL_MAHABHARATA_SOURCE, verifyCanonicalMahabharataFile } from './canonical-mahabharata-source.js';
 
 dotenv.config();
 
@@ -12,8 +13,9 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 export async function ingestPDF() {
-  const pdfPath = path.resolve(__dirname, '../../../../../The Complete Mahabharata Volume 1-12.pdf');
-  console.log(`[PDF CLI] Reading 12-volume Mahabharata from: ${pdfPath}`);
+  const pdfPath = path.resolve(__dirname, '../../../../../', CANONICAL_MAHABHARATA_SOURCE.fileName);
+  const verifiedSha256 = await verifyCanonicalMahabharataFile(pdfPath);
+  console.log(`[PDF CLI] Reading canonical Ramesh Menon source from ${pdfPath} (SHA-256 ${verifiedSha256})`);
 
   const chunks = await PDFMahabharataIngester.parsePDF(pdfPath, {
     maxPages: 50, // Initial bounded batch
@@ -24,7 +26,7 @@ export async function ingestPDF() {
   const [pdfSource] = await db
     .insert(mahabharataSources)
     .values({
-      title: 'The Complete Mahabharata Volume 1-12 (Translation)',
+      title: CANONICAL_MAHABHARATA_SOURCE.title,
       volumeParva: 'Multi-Volume Edition',
       sourceType: 'pdf_volume',
     })

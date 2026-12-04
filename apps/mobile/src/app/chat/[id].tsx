@@ -39,6 +39,9 @@ import {
 } from 'lucide-react-native';
 import { Message, Citation } from '@talk-to-krisna/shared';
 import { sanitizeConversationalText } from '../../lib/sanitizer';
+import { useCreditStore } from '../../store/credit.store';
+import { CreditsPill } from '../../components/CreditsPill';
+import { CreditStoreModal } from '../../components/CreditStoreModal';
 
 export default function ChatScreen() {
   const router = useRouter();
@@ -47,6 +50,9 @@ export default function ChatScreen() {
   const initialPrompt = params.initialPrompt;
 
   const user = useAuthStore((s) => s.user);
+  const initializeWallet = useCreditStore((s) => s.initializeWallet);
+  const isStoreOpen = useCreditStore((s) => s.isStoreOpen);
+  const closeStore = useCreditStore((s) => s.closeStore);
   const {
     activeConversation,
     fetchConversationDetails,
@@ -69,6 +75,10 @@ export default function ChatScreen() {
       fetchConversationDetails(conversationId);
     }
   }, [conversationId]);
+
+  useEffect(() => {
+    void initializeWallet().catch(() => undefined);
+  }, [initializeWallet]);
 
   useEffect(() => {
     if (initialPrompt && activeConversation && activeConversation.messages.length === 0) {
@@ -231,6 +241,7 @@ export default function ChatScreen() {
         <TouchableOpacity style={styles.headerButton} onPress={handleDeleteConversation}>
           <Trash2 color={darkTheme.textMuted} size={18} />
         </TouchableOpacity>
+        <CreditsPill />
       </View>
 
       {/* Error Banner */}
@@ -299,18 +310,22 @@ export default function ChatScreen() {
             value={inputMessage}
             onChangeText={setInputMessage}
             multiline
+            maxLength={500}
           />
-          <TouchableOpacity
-            style={[styles.sendCircle, (!inputMessage.trim() || isStreaming) && styles.sendCircleDisabled]}
-            onPress={handleSend}
-            disabled={!inputMessage.trim() || isStreaming}
-          >
-            {isStreaming ? (
-              <ActivityIndicator size="small" color="#0B0F19" />
-            ) : (
-              <Send color="#0B0F19" size={18} />
-            )}
-          </TouchableOpacity>
+          <View style={styles.sendColumn}>
+            <Text style={styles.characterCounter}>{inputMessage.length}/500</Text>
+            <TouchableOpacity
+              style={[styles.sendCircle, (!inputMessage.trim() || isStreaming) && styles.sendCircleDisabled]}
+              onPress={handleSend}
+              disabled={!inputMessage.trim() || isStreaming}
+            >
+              {isStreaming ? (
+                <ActivityIndicator size="small" color="#0B0F19" />
+              ) : (
+                <Send color="#0B0F19" size={18} />
+              )}
+            </TouchableOpacity>
+          </View>
         </View>
       </KeyboardAvoidingView>
 
@@ -366,6 +381,8 @@ export default function ChatScreen() {
           </View>
         </View>
       </Modal>
+
+      <CreditStoreModal visible={isStoreOpen} onClose={closeStore} />
 
       {/* Share Quote Card Modal */}
       <Modal visible={!!quoteCardMessage} animationType="slide" transparent>
@@ -612,6 +629,8 @@ const styles = StyleSheet.create({
   sendCircleDisabled: {
     opacity: 0.35,
   },
+  sendColumn: { alignItems: 'center', gap: 4, marginBottom: 1 },
+  characterCounter: { color: darkTheme.textMuted, fontSize: 9, fontWeight: '600' },
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.75)',
