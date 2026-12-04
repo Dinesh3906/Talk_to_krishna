@@ -27,7 +27,7 @@
     "ingest:pdf": "npm --workspace=services/api run ingest:pdf",
     "ingest:child": "npm --workspace=services/api run ingest:child",
     "ingest:debroy": "npm --workspace=services/api run ingest:debroy",
-    "postinstall": "patch-package"
+    "postinstall": "node -e \"if(require('fs').existsSync('node_modules/patch-package/index.js'))require('child_process').execFileSync(process.execPath,['node_modules/patch-package/index.js'],{stdio:'inherit'})\""
   },
   "dependencies": {
     "query-string": "7.1.3"
