@@ -321,9 +321,9 @@ export class IntentClassifier {
     const isNegatedJealousy = /\b(not|no|never|don't feel|do not feel)\s+(jealous|envious|envy)\b/i.test(text);
     const isNegatedGrief = /\b(not|no|never|don't feel|do not feel)\s+(sad|depressed|unhappy)\b/i.test(text);
 
-    const hasAnger = /\b(furious|enraged|rage|revenge|wrath|resentment|lose my temper|anger|angry|corrupt|injustice)\b/i.test(text) && !isNegatedAnger;
-    const hasJealousy = /\b(jealous|jealousy|envious|envy|bitter at (others|peers|friends)|covet)\b/i.test(text) && !isNegatedJealousy;
-    const hasFear = /\b(anxiety|anxious|panic|terrified|fearful|dread|racing mind|tight chest|fear|scared|afraid|frightened|restless|overwhelmed|worried|worry|worrying|stress|stressed)\b/i.test(text) && !isNegatedFear;
+    const hasAnger = /\b(furious|enraged|rage|revenge|wrath|resentment|lose my temper|anger|angry|corrupt|injustice|gussa|krodh)\b/i.test(text) && !isNegatedAnger;
+    const hasJealousy = /\b(jealous|jealousy|envious|envy|bitter at (others|peers|friends)|covet|jalan|irshya)\b/i.test(text) && !isNegatedJealousy;
+    const hasFear = /\b(anxiety|anxious|panic|terrified|fearful|dread|racing mind|tight chest|fear|scared|afraid|frightened|restless|overwhelmed|worried|worry|worrying|stress|stressed|tension|chinta|dar|darr|bhayam|bayam|bhiti)\b/i.test(text) && !isNegatedFear;
     const hasDisabilityOrBodyLimitation =
       /\b(disab(led|ility)|handicap|amput(ee|ated)|lost (my )?(arm|hand|leg|limb|eye)|(don't|dont|do not) have (1|an?|one) (arm|hand|leg|limb|eye)|one (arm|hand|leg|eye)|1 (arm|hand|leg|eye)|missing (an?|one|my) (arm|hand|leg|limb)|blind|paraly(zed|sis)|wheelchair|physical deformity|deformed)\b/i.test(text);
 
@@ -336,7 +336,7 @@ export class IntentClassifier {
 
     const hasGrief =
       (hasDisabilityOrBodyLimitation || hasAcademicOrPerformanceFailure || hasRestlessMind ||
-      /\b(devastated|hopeless|despair|numb|heartache|aching heart|feel(ing)? empty|empty inside|empty and (alone|completely)|grief|deep sorrow|no energy left|completely alone|alone in this world|lonely|loneliness|sad|sadness|unhappy|depressed|depression|miserable|crying|broken|heartbroken|hurting|hurts? inside|suffering|lost in life|feeling lost|not (feeling )?(good|well|okay|fine|alright)|feeling (down|low|awful|terrible|bad|horrible)|i('m| am) not okay|not doing well|heaviness in my heart|heavy heart|ignore|ignored|ignores|nobody likes me|rejection|rejected|ugly|short|body image|unseen|invisible)\b/i.test(text)) && !isNegatedGrief;
+      /\b(devastated|hopeless|despair|numb|heartache|aching heart|feel(ing)? empty|empty inside|empty and (alone|completely)|grief|deep sorrow|no energy left|completely alone|alone in this world|lonely|loneliness|sad|sadness|unhappy|depressed|depression|miserable|crying|broken|heartbroken|hurting|hurts? inside|suffering|lost in life|feeling lost|not (feeling )?(good|well|okay|fine|alright)|feeling (down|low|awful|terrible|bad|horrible)|i('m| am) not okay|not doing well|heaviness in my heart|heavy heart|ignore|ignored|ignores|nobody likes me|rejection|rejected|ugly|short|body image|unseen|invisible|dukh|udaas|udas|pareshan|akela|akele|kashtam|kastam|badha|baadha|kosto|koshto|vishamam|tras)\b/i.test(text)) && !isNegatedGrief;
 
     if (hasAnger || hasJealousy || hasFear || hasGrief) {
       let emotionalState: EmotionalState = 'grief';

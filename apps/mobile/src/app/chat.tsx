@@ -18,24 +18,17 @@ import {
   BackHandler,
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useChatStore } from '../store/chat.store';
 import { useAuthStore } from '../store/auth.store';
 import { darkTheme } from '../theme/colors';
 import { ChatDrawer } from '../components/ChatDrawer';
 import { DaanPetiModal } from '../components/DaanPetiModal';
 import {
-  Menu,
-  Plus,
-  Send,
   BookOpen,
   Copy,
   Share2,
-  Sparkles,
-  ChevronDown,
   X,
-  ShieldCheck,
-  Compass,
-  ArrowLeft,
 } from 'lucide-react-native';
 import { Message, Citation } from '@talk-to-krisna/shared';
 import { KrishnaAvatar } from '../components/KrishnaAvatar';
@@ -43,27 +36,55 @@ import { sanitizeConversationalText } from '../lib/sanitizer';
 import { useCreditStore } from '../store/credit.store';
 import { CreditsPill } from '../components/CreditsPill';
 import { CreditStoreModal } from '../components/CreditStoreModal';
+import { SacredCosmicBackground } from '../components/sanctuary/SacredCosmicBackground';
+import {
+  KrishnaPeacockHalo,
+  MandalaMenuIcon,
+  OrnateInputCrest,
+  OrnatePlusIcon,
+  PeacockFluteSendIcon,
+  StarterLeftIcon,
+  StarterLeftKind,
+  StarterWatermarkIcon,
+  StarterWatermarkKind,
+} from '../components/sanctuary/SacredIcons';
 
-const STARTER_PROMPTS = [
+interface StarterPromptConfig {
+  title: string;
+  prompt: string;
+  leftIcon: StarterLeftKind;
+  watermark: StarterWatermarkKind;
+  gradient: [string, string, string];
+}
+
+const STARTER_PROMPTS: StarterPromptConfig[] = [
   {
     title: 'The Battlefield of Mind',
     prompt: "Tell me about Arjuna's dilemma at Kurukshetra and how Krishna guided him.",
-    icon: '🏹',
+    leftIcon: 'bow',
+    watermark: 'chariot',
+    gradient: ['rgba(58, 38, 28, 0.56)', 'rgba(18, 22, 44, 0.84)', 'rgba(42, 30, 26, 0.62)'],
   },
   {
     title: 'Detachment & Peace',
     prompt: 'How do I let go of grief, past pain, and attachment to outcomes?',
-    icon: '🕊️',
+    leftIcon: 'dove',
+    watermark: 'lotus',
+    gradient: ['rgba(30, 42, 66, 0.58)', 'rgba(14, 20, 40, 0.86)', 'rgba(26, 36, 58, 0.64)'],
   },
   {
     title: 'Right Action & Duty',
     prompt: 'How do I know my true Dharma when every choice feels difficult?',
-    icon: '⚖️',
+    leftIcon: 'scales',
+    watermark: 'wheel',
+    gradient: ['rgba(56, 32, 92, 0.54)', 'rgba(16, 20, 44, 0.86)', 'rgba(42, 26, 72, 0.62)'],
   },
   {
     title: 'Mastering the Senses',
     prompt: 'How can I control anger, restlessness, and mental turbulence?',
-    icon: '🔥',
+    leftIcon: 'flame',
+    watermark: 'meditate',
+    gradient: ['rgba(68, 42, 24, 0.56)', 'rgba(18, 20, 42, 0.86)', 'rgba(48, 32, 24, 0.62)'],
   },
 ];
 
@@ -73,7 +94,6 @@ export default function DirectChatScreen() {
   const isStoreOpen = useCreditStore((s) => s.isStoreOpen);
   const closeStore = useCreditStore((s) => s.closeStore);
   const {
-    conversations,
     activeConversation,
     fetchConversations,
     fetchConversationDetails,
@@ -81,7 +101,6 @@ export default function DirectChatScreen() {
     sendMessageStream,
     isStreaming,
     streamingContent,
-    streamingCitations,
     clearActiveConversation,
     error,
   } = useChatStore();
@@ -118,7 +137,6 @@ export default function DirectChatScreen() {
     return () => sub.remove();
   }, []);
 
-  // System Hardware Back Button Handler
   useEffect(() => {
     const onBackPress = () => {
       if (drawerOpen) {
@@ -183,7 +201,8 @@ export default function DirectChatScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      {/* Sliding Drawer */}
+      <SacredCosmicBackground />
+
       <ChatDrawer
         visible={drawerOpen}
         onClose={() => setDrawerOpen(false)}
@@ -196,37 +215,38 @@ export default function DirectChatScreen() {
         }}
       />
 
-      {/* Daan Peti Modal */}
       <DaanPetiModal
         visible={daanPetiOpen}
         onClose={() => setDaanPetiOpen(false)}
       />
       <CreditStoreModal visible={isStoreOpen} onClose={closeStore} />
 
-      {/* Top Navigation Bar (ChatGPT / Gemini style) */}
+      {/* Ornate Sanctuary Top Navigation */}
       <View style={styles.topBar}>
         {messages.length > 0 ? (
           <TouchableOpacity
-            style={styles.iconButton}
+            style={styles.mandalaButton}
             onPress={handleNewChat}
-            activeOpacity={0.7}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            activeOpacity={0.78}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
-            <ArrowLeft size={22} color="#F8FAFC" />
+            <MandalaMenuIcon isBack />
           </TouchableOpacity>
         ) : (
           <TouchableOpacity
-            style={styles.iconButton}
+            style={styles.mandalaButton}
             onPress={() => setDrawerOpen(true)}
-            activeOpacity={0.7}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            activeOpacity={0.78}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
-            <Menu size={22} color="#F8FAFC" />
+            <MandalaMenuIcon />
           </TouchableOpacity>
         )}
 
         <View style={styles.headerTitleContainer}>
-          <KrishnaAvatar size={28} />
+          <View style={styles.headerAvatarRing}>
+            <KrishnaAvatar size={26} />
+          </View>
           <View>
             <Text style={styles.headerTitle}>Talk to Krishna</Text>
             <Text style={styles.headerSub}>
@@ -235,26 +255,28 @@ export default function DirectChatScreen() {
           </View>
         </View>
 
-        <CreditsPill />
-        {messages.length > 0 ? (
-          <TouchableOpacity
-            style={styles.iconButton}
-            onPress={() => setDrawerOpen(true)}
-            activeOpacity={0.7}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-          >
-            <Menu size={22} color={darkTheme.textSecondary} />
-          </TouchableOpacity>
-        ) : (
-          <TouchableOpacity
-            style={styles.iconButton}
-            onPress={handleNewChat}
-            activeOpacity={0.7}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-          >
-            <Plus size={22} color={darkTheme.primary} />
-          </TouchableOpacity>
-        )}
+        <View style={styles.topRightGroup}>
+          <CreditsPill />
+          {messages.length > 0 ? (
+            <TouchableOpacity
+              style={styles.mandalaButton}
+              onPress={() => setDrawerOpen(true)}
+              activeOpacity={0.78}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            >
+              <MandalaMenuIcon />
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity
+              style={styles.plusButton}
+              onPress={handleNewChat}
+              activeOpacity={0.78}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            >
+              <OrnatePlusIcon />
+            </TouchableOpacity>
+          )}
+        </View>
       </View>
 
       {/* Main Conversation Canvas */}
@@ -264,40 +286,53 @@ export default function DirectChatScreen() {
         keyboardVerticalOffset={Platform.OS === 'ios' ? 10 : 0}
       >
         {messages.length === 0 && !isStreaming ? (
-          /* Empty / Welcome State */
           <ScrollView
             contentContainerStyle={styles.welcomeContainer}
             keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
           >
-            <View style={styles.sacredCircle}>
-              <KrishnaAvatar size={74} />
+            <View style={styles.heroSection}>
+              <KrishnaPeacockHalo size={90}>
+                <KrishnaAvatar size={90} />
+              </KrishnaPeacockHalo>
+              <Text style={styles.welcomeTitle}>Welcome, O Seeker</Text>
+              <Text style={styles.welcomeSubtitle}>
+                Speak freely of your life, dilemmas, and questions. Timeless wisdom from the Mahabharata awaits you.
+              </Text>
             </View>
-            <Text style={styles.welcomeTitle}>Welcome, O Seeker</Text>
-            <Text style={styles.welcomeSubtitle}>
-              Speak freely of your life, dilemmas, and questions. Timeless wisdom from the Mahabharata awaits you.
-            </Text>
 
             <View style={styles.startersGrid}>
               {STARTER_PROMPTS.map((starter, index) => (
                 <TouchableOpacity
                   key={index}
-                  style={styles.starterCard}
+                  style={styles.starterCardOuter}
                   onPress={() => handleSendMessage(starter.prompt)}
-                  activeOpacity={0.8}
+                  activeOpacity={0.84}
                 >
-                  <Text style={styles.starterIcon}>{starter.icon}</Text>
-                  <View style={styles.starterTextContainer}>
-                    <Text style={styles.starterTitle}>{starter.title}</Text>
-                    <Text style={styles.starterPrompt} numberOfLines={2}>
-                      {starter.prompt}
-                    </Text>
-                  </View>
+                  <LinearGradient
+                    colors={starter.gradient}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={styles.starterCard}
+                  >
+                    <View style={styles.starterWatermark}>
+                      <StarterWatermarkIcon kind={starter.watermark} />
+                    </View>
+                    <View style={styles.starterLeftIconWrap}>
+                      <StarterLeftIcon kind={starter.leftIcon} />
+                    </View>
+                    <View style={styles.starterTextContainer}>
+                      <Text style={styles.starterTitle}>{starter.title}</Text>
+                      <Text style={styles.starterPrompt} numberOfLines={2}>
+                        {starter.prompt}
+                      </Text>
+                    </View>
+                  </LinearGradient>
                 </TouchableOpacity>
               ))}
             </View>
           </ScrollView>
         ) : (
-          /* Active Messages List */
           <FlatList
             ref={flatListRef}
             data={messages}
@@ -320,7 +355,6 @@ export default function DirectChatScreen() {
                       {isUser ? item.content : sanitizeConversationalText(item.content)}
                     </Text>
 
-                    {/* Citations / Source Badges */}
                     {!isUser && item.citations && item.citations.length > 0 && (
                       <View style={styles.citationsContainer}>
                         <Text style={styles.citationsLabel}>Sources:</Text>
@@ -342,7 +376,6 @@ export default function DirectChatScreen() {
                       </View>
                     )}
 
-                    {/* Message Actions for Krishna's replies */}
                     {!isUser && (
                       <View style={styles.bubbleActions}>
                         <TouchableOpacity
@@ -386,20 +419,27 @@ export default function DirectChatScreen() {
           />
         )}
 
-        {/* Error Banner */}
         {error && (
           <View style={styles.errorBanner}>
             <Text style={styles.errorBannerText}>{error}</Text>
           </View>
         )}
 
-        {/* Input Bar (ChatGPT / Gemini style) */}
+        {/* Ornate Gold-Trimmed Bottom Input Container */}
         <View style={styles.inputContainer}>
-          <View style={styles.inputWrapper}>
+          <View style={styles.crestAnchor} pointerEvents="none">
+            <OrnateInputCrest />
+          </View>
+          <LinearGradient
+            colors={['rgba(18, 25, 52, 0.94)', 'rgba(11, 16, 33, 0.97)']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.inputWrapper}
+          >
             <TextInput
               style={styles.textInput}
               placeholder="Ask Krishna for guidance..."
-              placeholderTextColor={darkTheme.textMuted}
+              placeholderTextColor="rgba(203, 213, 225, 0.56)"
               value={inputMessage}
               onChangeText={setInputMessage}
               multiline
@@ -407,24 +447,24 @@ export default function DirectChatScreen() {
               editable={!isStreaming}
             />
             <View style={styles.sendColumn}>
-              <Text style={styles.characterCounter}>{inputMessage.length}/500</Text>
+              {inputMessage.length > 0 && (
+                <Text style={styles.characterCounter}>{inputMessage.length}/500</Text>
+              )}
               <TouchableOpacity
-                style={[
-                  styles.sendButton,
-                  (!inputMessage.trim() || isStreaming) && styles.sendButtonDisabled,
-                ]}
+                style={styles.sendButton}
                 onPress={() => handleSendMessage()}
                 disabled={!inputMessage.trim() || isStreaming}
                 activeOpacity={0.8}
+                accessibilityLabel="Send message"
               >
                 {isStreaming ? (
-                  <ActivityIndicator size="small" color="#0B0F19" />
+                  <ActivityIndicator size="small" color={darkTheme.primary} />
                 ) : (
-                  <Send size={16} color="#0B0F19" />
+                  <PeacockFluteSendIcon disabled={!inputMessage.trim()} />
                 )}
               </TouchableOpacity>
             </View>
-          </View>
+          </LinearGradient>
         </View>
       </KeyboardAvoidingView>
 
@@ -462,127 +502,141 @@ export default function DirectChatScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0B0F19',
+    backgroundColor: '#0B1021',
   },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 36) + 8 : 12,
-    paddingBottom: 12,
+    paddingHorizontal: 14,
+    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 32) + 6 : 10,
+    paddingBottom: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#1E293B',
-    backgroundColor: '#0E1320',
+    borderBottomColor: 'rgba(230, 194, 122, 0.16)',
+    backgroundColor: 'rgba(11, 16, 33, 0.72)',
   },
-  iconButton: {
-    padding: 8,
-    borderRadius: 8,
+  mandalaButton: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  plusButton: {
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   headerTitleContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    flex: 1,
+    marginLeft: 6,
   },
-  omMiniBadge: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: 'rgba(212, 175, 55, 0.15)',
+  headerAvatarRing: {
+    padding: 1.5,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: darkTheme.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  omMiniText: {
-    color: darkTheme.primary,
-    fontSize: 13,
-    fontWeight: 'bold',
+    borderColor: 'rgba(230, 194, 122, 0.65)',
+    backgroundColor: 'rgba(230, 194, 122, 0.08)',
   },
   headerTitle: {
-    color: '#F8FAFC',
+    color: darkTheme.primary,
     fontSize: 15,
-    fontWeight: '600',
+    fontWeight: '700',
+    letterSpacing: 0.2,
   },
   headerSub: {
-    color: darkTheme.textMuted,
-    fontSize: 11,
+    color: 'rgba(226, 232, 240, 0.72)',
+    fontSize: 10.5,
+    fontStyle: 'italic',
+  },
+  topRightGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   chatArea: {
     flex: 1,
   },
   welcomeContainer: {
     alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingTop: 36,
-    paddingBottom: 24,
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 18,
   },
-  sacredCircle: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: '#1E293B',
-    borderWidth: 1.5,
-    borderColor: darkTheme.primary,
+  heroSection: {
     alignItems: 'center',
-    justifyContent: 'center',
     marginBottom: 16,
-    shadowColor: darkTheme.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.35,
-    shadowRadius: 16,
-    elevation: 8,
-  },
-  sacredOm: {
-    fontSize: 36,
-    color: darkTheme.primary,
-    fontWeight: 'bold',
   },
   welcomeTitle: {
-    color: '#F8FAFC',
-    fontSize: 22,
+    color: darkTheme.primary,
+    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
+    fontSize: 27,
     fontWeight: '700',
     textAlign: 'center',
-    marginBottom: 8,
+    marginTop: 6,
+    marginBottom: 6,
+    letterSpacing: 0.4,
+    textShadowColor: 'rgba(230, 194, 122, 0.35)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 10,
   },
   welcomeSubtitle: {
-    color: darkTheme.textSecondary,
-    fontSize: 13,
+    color: '#E2E8F0',
+    fontSize: 12.5,
     textAlign: 'center',
-    lineHeight: 19,
-    maxWidth: 320,
-    marginBottom: 28,
+    lineHeight: 18,
+    maxWidth: 325,
   },
   startersGrid: {
     width: '100%',
-    gap: 10,
+    gap: 11,
+  },
+  starterCardOuter: {
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(230, 194, 122, 0.42)',
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.35,
+    shadowRadius: 10,
+    elevation: 4,
   },
   starterCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#131A2B',
-    borderWidth: 1,
-    borderColor: '#1E293B',
-    borderRadius: 12,
-    padding: 14,
+    paddingVertical: 13,
+    paddingHorizontal: 14,
     gap: 12,
+    minHeight: 74,
+    position: 'relative',
   },
-  starterIcon: {
-    fontSize: 22,
+  starterLeftIconWrap: {
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   starterTextContainer: {
     flex: 1,
+    paddingRight: 40,
   },
   starterTitle: {
-    color: '#F8FAFC',
-    fontSize: 13,
-    fontWeight: '600',
-    marginBottom: 2,
+    color: '#F8EAD0',
+    fontSize: 14,
+    fontWeight: '700',
+    marginBottom: 3,
+    letterSpacing: 0.2,
   },
   starterPrompt: {
-    color: darkTheme.textMuted,
+    color: 'rgba(226, 232, 240, 0.85)',
     fontSize: 12,
-    lineHeight: 16,
+    lineHeight: 16.5,
+  },
+  starterWatermark: {
+    position: 'absolute',
+    right: 10,
+    bottom: 8,
+    opacity: 0.9,
   },
   messagesList: {
     paddingHorizontal: 16,
@@ -601,10 +655,10 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-start',
   },
   krishnaAvatar: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: 'rgba(212, 175, 55, 0.2)',
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: 'rgba(230, 194, 122, 0.16)',
     borderWidth: 1,
     borderColor: darkTheme.primary,
     alignItems: 'center',
@@ -612,42 +666,39 @@ const styles = StyleSheet.create({
     marginRight: 8,
     marginTop: 2,
   },
-  krishnaAvatarText: {
-    color: darkTheme.primary,
-    fontSize: 12,
-    fontWeight: 'bold',
-  },
   bubble: {
     maxWidth: '82%',
     borderRadius: 16,
     paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingVertical: 11,
   },
   userBubble: {
-    backgroundColor: '#1E293B',
+    backgroundColor: 'rgba(30, 41, 74, 0.92)',
+    borderWidth: 1,
+    borderColor: 'rgba(148, 163, 184, 0.24)',
     borderBottomRightRadius: 4,
   },
   assistantBubble: {
-    backgroundColor: '#131A2B',
+    backgroundColor: 'rgba(14, 21, 45, 0.88)',
     borderWidth: 1,
-    borderColor: '#1E293B',
+    borderColor: 'rgba(230, 194, 122, 0.34)',
     borderBottomLeftRadius: 4,
   },
   messageText: {
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: 14.5,
+    lineHeight: 21,
   },
   userText: {
     color: '#F8FAFC',
   },
   assistantText: {
-    color: '#E2E8F0',
+    color: '#F3EDE0',
   },
   citationsContainer: {
     marginTop: 10,
     paddingTop: 8,
     borderTopWidth: 1,
-    borderTopColor: '#1E293B',
+    borderTopColor: 'rgba(230, 194, 122, 0.2)',
   },
   citationsLabel: {
     color: darkTheme.textMuted,
@@ -659,9 +710,9 @@ const styles = StyleSheet.create({
   citationBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(212, 175, 55, 0.1)',
+    backgroundColor: 'rgba(230, 194, 122, 0.12)',
     borderWidth: 1,
-    borderColor: 'rgba(212, 175, 55, 0.3)',
+    borderColor: 'rgba(230, 194, 122, 0.35)',
     borderRadius: 6,
     paddingHorizontal: 8,
     paddingVertical: 3,
@@ -690,60 +741,72 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   streamingText: {
-    color: darkTheme.textMuted,
+    color: darkTheme.primary,
     fontSize: 11,
     fontStyle: 'italic',
   },
   inputContainer: {
     paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingTop: 10,
+    paddingBottom: 12,
+    backgroundColor: 'rgba(8, 12, 26, 0.85)',
     borderTopWidth: 1,
-    borderTopColor: '#1E293B',
-    backgroundColor: '#0E1320',
+    borderTopColor: 'rgba(230, 194, 122, 0.28)',
+    position: 'relative',
+  },
+  crestAnchor: {
+    position: 'absolute',
+    top: -7,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    zIndex: 4,
   },
   inputWrapper: {
     flexDirection: 'row',
-    alignItems: 'flex-end',
-    backgroundColor: '#1E293B',
-    borderRadius: 22,
-    paddingHorizontal: 14,
+    alignItems: 'center',
+    borderRadius: 16,
+    paddingLeft: 14,
+    paddingRight: 10,
     paddingVertical: 6,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: 'rgba(230, 194, 122, 0.45)',
+    minHeight: 52,
   },
   textInput: {
     flex: 1,
-    color: '#F8FAFC',
+    color: '#F8F1E1',
     fontSize: 14,
-    maxHeight: 120,
+    maxHeight: 110,
     paddingTop: 6,
     paddingBottom: 6,
     marginRight: 8,
   },
-  sendButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: darkTheme.primary,
+  sendColumn: {
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 2,
+    gap: 2,
   },
-  sendButtonDisabled: {
-    backgroundColor: '#475569',
-    opacity: 0.5,
+  characterCounter: {
+    color: darkTheme.textMuted,
+    fontSize: 9,
+    fontWeight: '600',
   },
-  sendColumn: { alignItems: 'center', gap: 3, marginBottom: 1 },
-  characterCounter: { color: darkTheme.textMuted, fontSize: 9, fontWeight: '600' },
+  sendButton: {
+    minWidth: 44,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.7)',
+    backgroundColor: 'rgba(0, 0, 0, 0.76)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 24,
   },
   modalCard: {
-    backgroundColor: '#131A2B',
+    backgroundColor: '#11172E',
     width: '100%',
     maxHeight: '75%',
     borderRadius: 16,
@@ -763,7 +826,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   modalTitle: {
-    color: '#F8FAFC',
+    color: darkTheme.primary,
     fontSize: 15,
     fontWeight: '600',
   },
@@ -776,7 +839,7 @@ const styles = StyleSheet.create({
     maxHeight: 250,
   },
   modalQuote: {
-    color: '#CBD5E1',
+    color: '#E2E8F0',
     fontSize: 13,
     lineHeight: 20,
     fontStyle: 'italic',

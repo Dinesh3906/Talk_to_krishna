@@ -1,23 +1,25 @@
 export const darkTheme = {
-  background: '#0B0F19',
-  surface: '#121829',
-  surfaceHover: '#1E2640',
-  surfaceBorder: '#232D4B',
-  primary: '#D4AF37', // Sacred Gold
-  primaryLight: '#F3C74D',
-  primaryMuted: 'rgba(212, 175, 55, 0.15)',
+  background: '#0B1021',
+  surface: '#11172E',
+  surfaceHover: '#1B2344',
+  surfaceBorder: 'rgba(230, 194, 122, 0.24)',
+  primary: '#E6C27A', // Warm Celestial Gold
+  primaryLight: '#FDE68A',
+  primaryMuted: 'rgba(230, 194, 122, 0.16)',
   secondary: '#14B8A6', // Peacock Teal
   secondaryMuted: 'rgba(20, 184, 166, 0.15)',
-  textPrimary: '#F8FAFC',
-  textSecondary: '#94A3B8',
-  textMuted: '#64748B',
-  accent: '#E2B86E',
+  nebulaPurple: '#4C1D95',
+  bronzeBorder: 'rgba(184, 134, 59, 0.45)',
+  textPrimary: '#F8F1E1',
+  textSecondary: '#CBD5E1',
+  textMuted: '#94A3B8',
+  accent: '#E6C27A',
   danger: '#EF4444',
   success: '#10B981',
-  userBubble: '#1E293B',
-  krishnaBubble: '#131D33',
-  krishnaBorder: 'rgba(212, 175, 55, 0.25)',
-  inputBackground: '#0F1523',
+  userBubble: '#1A2442',
+  krishnaBubble: 'rgba(16, 23, 46, 0.88)',
+  krishnaBorder: 'rgba(230, 194, 122, 0.34)',
+  inputBackground: '#0E1428',
 };
 
 export const lightTheme = {

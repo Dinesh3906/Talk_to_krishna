@@ -23,6 +23,7 @@ import { ChatMemoryRetriever, HistoricalMemoryResult } from './chat-memory-retri
 import { ResponsePlanner } from './response-planner.js';
 import { AntiRepetitionGuard } from './anti-repetition-guard.js';
 import { EmotionalInterpretation } from './emotional-interpretation.js';
+import { buildLanguageMirrorInstruction, detectUserLanguageStyle } from './language-mirror.js';
 import { SafetyResponseValidator, SafetyResponseAudit } from './safety-response-validator.js';
 import { removeUnverifiedOpeningAddress } from './response-name-guard.js';
 
@@ -752,12 +753,13 @@ export class AIOrchestratorService {
         unsupportedClaimCount: groundingResult.unsupportedClaims.length,
       });
 
+      const languageReminder = buildLanguageMirrorInstruction(detectUserLanguageStyle(userMessage, history));
       const correctiveMessage = {
         role: 'user' as const,
         content: `CORRECTION MANDATE: Your previous response contained unsupported claims: ${groundingResult.unsupportedClaims.join('; ')}. ` +
           `Ground your counsel lovingly in the retrieved passages. Speak naturally, warmly, and compassionately as Lord Krishna holding the seeker's chariot reins. ` +
           `Do NOT invent dialogue or put paraphrased teachings inside quotation marks. Never use quotation marks unless quoting the exact words from the retrieved passage above. ` +
-          `Never include meta-language, disclaimers, or phrases like "the available evidence does not support" or "I don't have a passage". If no specific epic story fits, offer authentic, practical wisdom from the heart of Dharma directly to the seeker. Rewrite now:`
+          `Never include meta-language, disclaimers, or phrases like "the available evidence does not support" or "I don't have a passage". If no specific epic story fits, offer authentic, practical wisdom from the heart of Dharma directly to the seeker. ${languageReminder} Rewrite now:`
       };
 
       try {

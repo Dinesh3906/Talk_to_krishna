@@ -19,22 +19,17 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
-import * as Sharing from 'expo-sharing';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useChatStore } from '../../store/chat.store';
 import { useAuthStore } from '../../store/auth.store';
 import { darkTheme } from '../../theme/colors';
 import { KrishnaAvatar } from '../../components/KrishnaAvatar';
 import {
-  ArrowLeft,
-  Send,
   BookOpen,
   Copy,
   Share2,
-  RotateCcw,
   Trash2,
-  Info,
   X,
-  Sparkles,
   AlertTriangle,
 } from 'lucide-react-native';
 import { Message, Citation } from '@talk-to-krisna/shared';
@@ -42,6 +37,12 @@ import { sanitizeConversationalText } from '../../lib/sanitizer';
 import { useCreditStore } from '../../store/credit.store';
 import { CreditsPill } from '../../components/CreditsPill';
 import { CreditStoreModal } from '../../components/CreditStoreModal';
+import { SacredCosmicBackground } from '../../components/sanctuary/SacredCosmicBackground';
+import {
+  MandalaMenuIcon,
+  OrnateInputCrest,
+  PeacockFluteSendIcon,
+} from '../../components/sanctuary/SacredIcons';
 
 export default function ChatScreen() {
   const router = useRouter();
@@ -183,7 +184,6 @@ export default function ChatScreen() {
             {isUser ? item.content : sanitizeConversationalText(item.content)}
           </Text>
 
-          {/* Citations Bar */}
           {!isUser && item.citations && item.citations.length > 0 && (
             <View style={styles.citationsContainer}>
               <Text style={styles.citationsHeader}>SOURCES ANCHORED IN CORPUS:</Text>
@@ -202,7 +202,6 @@ export default function ChatScreen() {
             </View>
           )}
 
-          {/* Assistant Action Bar */}
           {!isUser && (
             <View style={styles.bubbleActionBar}>
               <TouchableOpacity style={styles.actionIconButton} onPress={() => handleCopy(item.content)}>
@@ -220,10 +219,11 @@ export default function ChatScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      {/* Header */}
+      <SacredCosmicBackground />
+
       <View style={styles.header}>
-        <TouchableOpacity style={styles.headerButton} onPress={handleGoBack} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
-          <ArrowLeft color={darkTheme.textPrimary} size={20} />
+        <TouchableOpacity onPress={handleGoBack} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+          <MandalaMenuIcon isBack />
         </TouchableOpacity>
         <View style={styles.headerAvatarContainer}>
           <Image
@@ -244,7 +244,6 @@ export default function ChatScreen() {
         <CreditsPill />
       </View>
 
-      {/* Error Banner */}
       {error && (
         <View style={styles.errorBanner}>
           <AlertTriangle color="#F87171" size={16} />
@@ -252,7 +251,6 @@ export default function ChatScreen() {
         </View>
       )}
 
-      {/* Message List */}
       <KeyboardAvoidingView
         style={styles.chatArea}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -301,31 +299,44 @@ export default function ChatScreen() {
           }
         />
 
-        {/* Input Bar */}
-        <View style={styles.inputBar}>
-          <TextInput
-            style={styles.inputField}
-            placeholder={user?.preferredName ? `Reflect with Krishna, ${user.preferredName}...` : 'Reflect with Krishna...'}
-            placeholderTextColor={darkTheme.textMuted}
-            value={inputMessage}
-            onChangeText={setInputMessage}
-            multiline
-            maxLength={500}
-          />
-          <View style={styles.sendColumn}>
-            <Text style={styles.characterCounter}>{inputMessage.length}/500</Text>
-            <TouchableOpacity
-              style={[styles.sendCircle, (!inputMessage.trim() || isStreaming) && styles.sendCircleDisabled]}
-              onPress={handleSend}
-              disabled={!inputMessage.trim() || isStreaming}
-            >
-              {isStreaming ? (
-                <ActivityIndicator size="small" color="#0B0F19" />
-              ) : (
-                <Send color="#0B0F19" size={18} />
-              )}
-            </TouchableOpacity>
+        {/* Ornate Gold-Trimmed Input Bar */}
+        <View style={styles.inputBarOuter}>
+          <View style={styles.crestAnchor} pointerEvents="none">
+            <OrnateInputCrest />
           </View>
+          <LinearGradient
+            colors={['rgba(18, 25, 52, 0.94)', 'rgba(11, 16, 33, 0.97)']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.inputBar}
+          >
+            <TextInput
+              style={styles.inputField}
+              placeholder={user?.preferredName ? `Reflect with Krishna, ${user.preferredName}...` : 'Ask Krishna for guidance...'}
+              placeholderTextColor="rgba(203, 213, 225, 0.56)"
+              value={inputMessage}
+              onChangeText={setInputMessage}
+              multiline
+              maxLength={500}
+            />
+            <View style={styles.sendColumn}>
+              {inputMessage.length > 0 && (
+                <Text style={styles.characterCounter}>{inputMessage.length}/500</Text>
+              )}
+              <TouchableOpacity
+                style={styles.sendCircle}
+                onPress={handleSend}
+                disabled={!inputMessage.trim() || isStreaming}
+                accessibilityLabel="Send message"
+              >
+                {isStreaming ? (
+                  <ActivityIndicator size="small" color={darkTheme.primary} />
+                ) : (
+                  <PeacockFluteSendIcon disabled={!inputMessage.trim()} />
+                )}
+              </TouchableOpacity>
+            </View>
+          </LinearGradient>
         </View>
       </KeyboardAvoidingView>
 
@@ -395,7 +406,6 @@ export default function ChatScreen() {
               </TouchableOpacity>
             </View>
 
-            {/* Aesthetic Quote Card */}
             <View style={styles.quoteCardVisual}>
               <KrishnaAvatar size={48} style={{ marginBottom: 12 }} />
               <Text style={styles.cardQuoteText} numberOfLines={6}>
@@ -438,21 +448,23 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: darkTheme.surfaceBorder,
-    backgroundColor: darkTheme.surface,
+    borderBottomColor: 'rgba(230, 194, 122, 0.16)',
+    backgroundColor: 'rgba(11, 16, 33, 0.78)',
+    gap: 8,
   },
   headerButton: {
-    padding: 8,
+    padding: 6,
   },
   headerAvatarContainer: {
     width: 32,
     height: 32,
     borderRadius: 16,
     overflow: 'hidden',
-    marginRight: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(230, 194, 122, 0.6)',
   },
   headerAvatar: {
     width: '100%',
@@ -460,18 +472,17 @@ const styles = StyleSheet.create({
   },
   headerCenter: {
     flex: 1,
-    alignItems: 'center',
-    marginHorizontal: 8,
+    marginHorizontal: 4,
   },
   headerTitle: {
-    color: darkTheme.textPrimary,
-    fontSize: 16,
+    color: darkTheme.primary,
+    fontSize: 15,
     fontWeight: '700',
   },
   headerSubtitle: {
-    color: darkTheme.primary,
-    fontSize: 11,
-    letterSpacing: 0.5,
+    color: 'rgba(226, 232, 240, 0.7)',
+    fontSize: 10.5,
+    fontStyle: 'italic',
   },
   errorBanner: {
     flexDirection: 'row',
@@ -524,10 +535,6 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
   },
-  krishnaAvatarText: {
-    color: darkTheme.primary,
-    fontSize: 16,
-  },
   bubble: {
     maxWidth: '82%',
     borderRadius: 16,
@@ -535,6 +542,8 @@ const styles = StyleSheet.create({
   },
   userBubble: {
     backgroundColor: darkTheme.userBubble,
+    borderWidth: 1,
+    borderColor: 'rgba(148, 163, 184, 0.24)',
     borderBottomRightRadius: 4,
   },
   krishnaBubble: {
@@ -548,10 +557,10 @@ const styles = StyleSheet.create({
     lineHeight: 23,
   },
   userText: {
-    color: darkTheme.textPrimary,
+    color: '#F8FAFC',
   },
   krishnaText: {
-    color: darkTheme.textPrimary,
+    color: '#F3EDE0',
   },
   cursorPulse: {
     color: darkTheme.primary,
@@ -561,7 +570,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
     paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(212, 175, 55, 0.2)',
+    borderTopColor: 'rgba(230, 194, 122, 0.22)',
   },
   citationsHeader: {
     fontSize: 10,
@@ -579,8 +588,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: darkTheme.surface,
-    borderColor: darkTheme.surfaceBorder,
+    backgroundColor: 'rgba(230, 194, 122, 0.12)',
+    borderColor: 'rgba(230, 194, 122, 0.35)',
     borderWidth: 1,
     paddingHorizontal: 8,
     paddingVertical: 4,
@@ -601,46 +610,60 @@ const styles = StyleSheet.create({
   actionIconButton: {
     padding: 4,
   },
+  inputBarOuter: {
+    paddingHorizontal: 14,
+    paddingTop: 10,
+    paddingBottom: 12,
+    backgroundColor: 'rgba(8, 12, 26, 0.85)',
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(230, 194, 122, 0.28)',
+    position: 'relative',
+  },
+  crestAnchor: {
+    position: 'absolute',
+    top: -7,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    zIndex: 4,
+  },
   inputBar: {
     flexDirection: 'row',
-    alignItems: 'flex-end',
-    backgroundColor: darkTheme.surface,
-    borderTopWidth: 1,
-    borderTopColor: darkTheme.surfaceBorder,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    alignItems: 'center',
+    borderRadius: 16,
+    paddingLeft: 14,
+    paddingRight: 10,
+    paddingVertical: 6,
+    borderWidth: 1,
+    borderColor: 'rgba(230, 194, 122, 0.45)',
+    minHeight: 52,
     gap: 10,
   },
   inputField: {
     flex: 1,
-    color: darkTheme.textPrimary,
-    fontSize: 15,
-    maxHeight: 120,
-    paddingVertical: 8,
+    color: '#F8F1E1',
+    fontSize: 14.5,
+    maxHeight: 110,
+    paddingVertical: 6,
   },
   sendCircle: {
-    backgroundColor: darkTheme.primary,
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    minWidth: 44,
+    height: 36,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  sendCircleDisabled: {
-    opacity: 0.35,
-  },
-  sendColumn: { alignItems: 'center', gap: 4, marginBottom: 1 },
+  sendColumn: { alignItems: 'center', gap: 2 },
   characterCounter: { color: darkTheme.textMuted, fontSize: 9, fontWeight: '600' },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.75)',
+    backgroundColor: 'rgba(0, 0, 0, 0.78)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
   },
   modalContent: {
-    backgroundColor: darkTheme.surface,
-    borderColor: darkTheme.surfaceBorder,
+    backgroundColor: '#11172E',
+    borderColor: darkTheme.primary,
     borderWidth: 1,
     borderRadius: 18,
     padding: 20,
@@ -659,7 +682,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   modalTitle: {
-    color: darkTheme.textPrimary,
+    color: darkTheme.primary,
     fontSize: 16,
     fontWeight: '700',
   },
@@ -728,8 +751,8 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   cardShareContainer: {
-    backgroundColor: darkTheme.surface,
-    borderColor: darkTheme.surfaceBorder,
+    backgroundColor: '#11172E',
+    borderColor: darkTheme.primary,
     borderWidth: 1,
     borderRadius: 20,
     padding: 24,
@@ -742,23 +765,18 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   shareCardTitle: {
-    color: darkTheme.textPrimary,
+    color: darkTheme.primary,
     fontSize: 17,
     fontWeight: '700',
   },
   quoteCardVisual: {
-    backgroundColor: '#0F172A',
+    backgroundColor: '#0B1021',
     borderColor: darkTheme.primary,
     borderWidth: 1.5,
     borderRadius: 16,
     padding: 24,
     alignItems: 'center',
     marginBottom: 20,
-  },
-  cardOm: {
-    color: darkTheme.primary,
-    fontSize: 32,
-    marginBottom: 12,
   },
   cardQuoteText: {
     color: '#F8FAFC',
