@@ -58,7 +58,10 @@ jobs:
           cache: npm
 
       - name: Install workspace dependencies
-        run: npm ci
+        run: |
+          npm ci
+          ROLLUP_VER=$(node -p "require('./node_modules/rollup/package.json').version")
+          npm install --no-save "@rollup/rollup-linux-x64-gnu@${ROLLUP_VER}"
 
       - name: Verify migration manifest and safety tests
         run: npm --workspace=services/api exec vitest run src/db/__tests__/migration-safety.spec.ts
