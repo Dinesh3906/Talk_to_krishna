@@ -3,7 +3,6 @@ import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
   FlatList,
   TouchableOpacity,
   KeyboardAvoidingView,
@@ -17,9 +16,12 @@ import {
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { LinearGradient } from 'expo-linear-gradient';
+import * as SplashScreen from 'expo-splash-screen';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useChatStore } from '../store/chat.store';
 import { useAuthStore } from '../store/auth.store';
 import { darkTheme } from '../theme/colors';
+import { useSanctuaryLayout, useAndroidKeyboardOverlap } from '../theme/responsive';
 import { ChatDrawer } from '../components/ChatDrawer';
 import { DaanPetiModal } from '../components/DaanPetiModal';
 import {
@@ -38,7 +40,6 @@ import { SacredCosmicBackground } from '../components/sanctuary/SacredCosmicBack
 import {
   KrishnaPeacockHalo,
   MandalaMenuIcon,
-  OrnatePlusIcon,
 } from '../components/sanctuary/SacredIcons';
 import {
   AnimatedMessageRow,
@@ -49,6 +50,8 @@ import {
 } from '../components/sanctuary/SanctuaryComponents';
 
 export default function DirectChatScreen() {
+  const insets = useSafeAreaInsets();
+  const layout = useSanctuaryLayout();
   const user = useAuthStore((s) => s.user);
   const initializeWallet = useCreditStore((s) => s.initializeWallet);
   const isStoreOpen = useCreditStore((s) => s.isStoreOpen);
@@ -70,6 +73,8 @@ export default function DirectChatScreen() {
   const [daanPetiOpen, setDaanPetiOpen] = useState(false);
   const [selectedCitation, setSelectedCitation] = useState<Citation | null>(null);
   const flatListRef = useRef<FlatList>(null);
+  const [rootHeight, setRootHeight] = useState(0);
+  const androidKeyboardOverlap = useAndroidKeyboardOverlap(rootHeight);
 
   useEffect(() => {
     void initializeWallet().catch(() => undefined);
@@ -158,10 +163,23 @@ export default function DirectChatScreen() {
   };
 
   const messages = (activeConversation?.messages || []).filter((m) => m.content && m.content.trim().length > 0);
+  const keyboardOpen = androidKeyboardOverlap > 0;
+  const bottomPad = keyboardOpen ? 8 : Math.max(insets.bottom, layout.isTablet ? 14 : 10);
+  const bgDockOffset = bottomPad + layout.inputMinHeight + 16 + androidKeyboardOverlap;
+  const twoColCardWidth = layout.useTwoColumnStarters
+    ? Math.floor((layout.contentMaxWidth - layout.starterGap) / 2)
+    : undefined;
+  const topBarPadTop = Math.max(insets.top, Platform.OS === 'android' ? (StatusBar.currentHeight || 28) : 8) + 4;
 
   return (
-    <SafeAreaView style={styles.container}>
-      <SacredCosmicBackground />
+    <View
+      style={styles.container}
+      onLayout={(e) => {
+        setRootHeight(e.nativeEvent.layout.height);
+        SplashScreen.hideAsync().catch(() => {});
+      }}
+    >
+      <SacredCosmicBackground bottomOffset={bgDockOffset} />
 
       <ChatDrawer
         visible={drawerOpen}
@@ -184,7 +202,14 @@ export default function DirectChatScreen() {
       {/* Ornate Sanctuary Top Navigation */}
       <LinearGradient
         colors={['rgba(7, 11, 24, 0.88)', 'rgba(11, 16, 33, 0.42)', 'rgba(11, 16, 33, 0)']}
-        style={styles.topBar}
+        style={[
+          styles.topBar,
+          {
+            paddingHorizontal: layout.topBarPaddingH,
+            paddingTop: topBarPadTop,
+            paddingBottom: layout.isCompact ? 6 : 10,
+          },
+        ]}
       >
         {messages.length > 0 ? (
           <TouchableOpacity
@@ -193,7 +218,7 @@ export default function DirectChatScreen() {
             activeOpacity={0.78}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
-            <MandalaMenuIcon isBack />
+            <MandalaMenuIcon isBack size={layout.menuIconSize} />
           </TouchableOpacity>
         ) : (
           <TouchableOpacity
@@ -202,17 +227,19 @@ export default function DirectChatScreen() {
             activeOpacity={0.78}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
-            <MandalaMenuIcon />
+            <MandalaMenuIcon size={layout.menuIconSize} />
           </TouchableOpacity>
         )}
 
         <View style={styles.headerTitleContainer}>
           <View style={styles.headerAvatarRing}>
-            <KrishnaAvatar size={28} />
+            <KrishnaAvatar size={layout.isTablet ? 32 : 28} />
           </View>
-          <View>
-            <Text style={styles.headerTitle}>Talk to Krishna</Text>
-            <Text style={styles.headerSub}>
+          <View style={{ flexShrink: 1 }}>
+            <Text style={[styles.headerTitle, layout.isTablet && { fontSize: 17 }]} numberOfLines={1}>
+              Talk to Krishna
+            </Text>
+            <Text style={[styles.headerSub, layout.isTablet && { fontSize: 11.5 }]} numberOfLines={1}>
               {messages.length > 0 ? 'Divine Guidance' : 'Divine Sanctuary'}
             </Text>
           </View>
@@ -220,23 +247,14 @@ export default function DirectChatScreen() {
 
         <View style={styles.topRightGroup}>
           <CreditsPill />
-          {messages.length > 0 ? (
+          {messages.length > 0 && (
             <TouchableOpacity
               style={styles.mandalaButton}
               onPress={() => setDrawerOpen(true)}
               activeOpacity={0.78}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             >
-              <MandalaMenuIcon />
-            </TouchableOpacity>
-          ) : (
-            <TouchableOpacity
-              style={styles.plusButton}
-              onPress={handleNewChat}
-              activeOpacity={0.78}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            >
-              <OrnatePlusIcon />
+              <MandalaMenuIcon size={layout.menuIconSize} />
             </TouchableOpacity>
           )}
         </View>
@@ -244,32 +262,68 @@ export default function DirectChatScreen() {
 
       {/* Main Conversation Canvas */}
       <KeyboardAvoidingView
-        style={styles.chatArea}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={[styles.chatArea, androidKeyboardOverlap > 0 && { paddingBottom: androidKeyboardOverlap }]}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         keyboardVerticalOffset={Platform.OS === 'ios' ? 10 : 0}
       >
         {messages.length === 0 && !isStreaming ? (
           <ScrollView
-            contentContainerStyle={styles.welcomeContainer}
+            contentContainerStyle={[
+              styles.welcomeContainer,
+              {
+                paddingHorizontal: layout.horizontalPadding,
+                paddingBottom: layout.isTablet ? 32 : 24,
+                flexGrow: 1,
+                justifyContent: layout.isTablet ? 'center' : 'flex-start',
+              },
+            ]}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
-            <View style={styles.heroSection}>
-              <KrishnaPeacockHalo size={110}>
-                <KrishnaAvatar size={110} />
+            <View
+              style={[
+                styles.heroSection,
+                { marginBottom: layout.isShortHeight ? 8 : layout.isTablet ? 22 : 12 },
+              ]}
+            >
+              <KrishnaPeacockHalo size={layout.heroSize}>
+                <KrishnaAvatar size={layout.heroSize} />
               </KrishnaPeacockHalo>
-              <Text style={styles.welcomeTitle}>Welcome, O Seeker</Text>
-              <Text style={styles.welcomeSubtitle}>
+              <Text style={[styles.welcomeTitle, { fontSize: layout.welcomeTitleSize }]}>
+                Welcome, O Seeker
+              </Text>
+              <Text
+                style={[
+                  styles.welcomeSubtitle,
+                  {
+                    fontSize: layout.welcomeSubtitleSize,
+                    lineHeight: Math.round(layout.welcomeSubtitleSize * 1.44),
+                    maxWidth: layout.welcomeSubtitleMaxWidth,
+                  },
+                ]}
+              >
                 Speak freely of your life, dilemmas, and questions. Timeless wisdom from the Mahabharata awaits you.
               </Text>
             </View>
 
-            <View style={styles.startersGrid}>
+            <View
+              style={[
+                styles.startersGrid,
+                {
+                  maxWidth: layout.contentMaxWidth,
+                  gap: layout.starterGap,
+                  flexDirection: layout.useTwoColumnStarters ? 'row' : 'column',
+                  flexWrap: layout.useTwoColumnStarters ? 'wrap' : 'nowrap',
+                  justifyContent: layout.useTwoColumnStarters ? 'center' : 'flex-start',
+                },
+              ]}
+            >
               {SACRED_STARTER_PROMPTS.map((starter, index) => (
                 <StarterPromptCard
                   key={starter.title}
                   starter={starter}
                   index={index}
+                  cardWidth={twoColCardWidth}
                   onPress={() => handleSendMessage(starter.prompt)}
                 />
               ))}
@@ -280,7 +334,15 @@ export default function DirectChatScreen() {
             ref={flatListRef}
             data={messages}
             keyExtractor={(item) => item.id}
-            contentContainerStyle={styles.messagesList}
+            contentContainerStyle={[
+              styles.messagesList,
+              {
+                paddingHorizontal: layout.horizontalPadding,
+                width: '100%',
+                maxWidth: layout.contentMaxWidth,
+                alignSelf: 'center',
+              },
+            ]}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
             renderItem={({ item }) => {
@@ -294,8 +356,23 @@ export default function DirectChatScreen() {
                       </View>
                     )}
 
-                    <View style={[styles.bubble, isUser ? styles.userBubble : styles.assistantBubble]}>
-                      <Text style={[styles.messageText, isUser ? styles.userText : styles.assistantText]}>
+                    <View
+                      style={[
+                        styles.bubble,
+                        { maxWidth: layout.bubbleMaxWidthPercent },
+                        isUser ? styles.userBubble : styles.assistantBubble,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.messageText,
+                          {
+                            fontSize: layout.messageFontSize,
+                            lineHeight: layout.messageLineHeight,
+                          },
+                          isUser ? styles.userText : styles.assistantText,
+                        ]}
+                      >
                         {isUser ? item.content : sanitizeConversationalText(item.content)}
                       </Text>
 
@@ -350,9 +427,14 @@ export default function DirectChatScreen() {
                     <View style={styles.krishnaAvatar}>
                       <KrishnaAvatar size={28} />
                     </View>
-                    <View style={[styles.bubble, styles.assistantBubble]}>
+                    <View style={[styles.bubble, { maxWidth: layout.bubbleMaxWidthPercent }, styles.assistantBubble]}>
                       {streamingContent ? (
-                        <Text style={styles.assistantText}>
+                        <Text
+                          style={[
+                            styles.assistantText,
+                            { fontSize: layout.messageFontSize, lineHeight: layout.messageLineHeight },
+                          ]}
+                        >
                           {sanitizeConversationalText(streamingContent)}
                         </Text>
                       ) : (
@@ -377,6 +459,7 @@ export default function DirectChatScreen() {
           onChangeText={setInputMessage}
           onSend={() => handleSendMessage()}
           isStreaming={isStreaming}
+          keyboardOpen={keyboardOpen}
         />
       </KeyboardAvoidingView>
 
@@ -384,7 +467,7 @@ export default function DirectChatScreen() {
       {selectedCitation && (
         <Modal visible transparent animationType="fade" onRequestClose={() => setSelectedCitation(null)}>
           <View style={styles.modalOverlay}>
-            <View style={styles.modalCard}>
+            <View style={[styles.modalCard, { maxWidth: layout.modalMaxWidth }]}>
               <View style={styles.modalHeader}>
                 <View style={styles.modalTitleRow}>
                   <BookOpen size={16} color={darkTheme.primary} />
@@ -407,7 +490,7 @@ export default function DirectChatScreen() {
           </View>
         </Modal>
       )}
-    </SafeAreaView>
+    </View>
   );
 }
 

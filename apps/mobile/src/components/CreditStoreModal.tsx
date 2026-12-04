@@ -1,16 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Modal, ScrollView, Text, TouchableOpacity, View } from 'react-native';
-import { ArrowLeft, Clock3, ShieldCheck, Sparkles, X } from 'lucide-react-native';
+import { Alert } from 'react-native';
 import { apiFetch, SanctuaryError } from '../lib/api-client';
-import { CreditTransaction, useCreditStore } from '../store/credit.store';
+import { useCreditStore } from '../store/credit.store';
 import { useAuthStore } from '../store/auth.store';
 import { darkTheme } from '../theme/colors';
 import {
-  CREDIT_STORE_PACKS,
   CreateRazorpayOrderResponse,
-  creditStoreStyles as styles,
   VerifyRazorpayPaymentResponse,
 } from './credit-store.shared';
+import { CreditStoreSheet } from './CreditStoreSheet';
 
 interface CreditStoreModalProps {
   visible: boolean;
@@ -122,95 +120,17 @@ export function CreditStoreModal({ visible, onClose }: CreditStoreModalProps) {
   };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={close}>
-      <View style={styles.scrim}>
-        <View style={styles.sheet}>
-          <View style={styles.header}>
-            {showHistory ? (
-              <TouchableOpacity onPress={() => setShowHistory(false)} style={styles.iconButton} accessibilityLabel="Back to credit store">
-                <ArrowLeft size={20} color={darkTheme.textPrimary} />
-              </TouchableOpacity>
-            ) : <View style={styles.iconSpacer} />}
-            <View style={styles.headerTitleWrap}>
-              <Text style={styles.title}>{showHistory ? 'Credit history' : 'Credit store'}</Text>
-              <Text style={styles.balance}>{balance} credits available</Text>
-            </View>
-            <TouchableOpacity onPress={close} style={styles.iconButton} accessibilityLabel="Close">
-              <X size={20} color={darkTheme.textMuted} />
-            </TouchableOpacity>
-          </View>
-
-          {showHistory ? (
-            <ScrollView contentContainerStyle={styles.historyList}>
-              {transactions.length === 0 ? (
-                <Text style={styles.emptyText}>Your credit activity will appear here.</Text>
-              ) : transactions.map((item: CreditTransaction) => (
-                <View key={item.id} style={styles.transactionRow}>
-                  <View style={styles.transactionIcon}><Clock3 size={16} color={darkTheme.primary} /></View>
-                  <View style={styles.transactionText}>
-                    <Text style={styles.transactionTitle}>{item.description}</Text>
-                    <Text style={styles.transactionDate}>{new Date(item.createdAt).toLocaleDateString()}</Text>
-                  </View>
-                  <Text style={[styles.amount, item.amount > 0 ? styles.positive : styles.negative]}>
-                    {item.amount > 0 ? '+' : ''}{item.amount}
-                  </Text>
-                </View>
-              ))}
-            </ScrollView>
-          ) : (
-            <ScrollView contentContainerStyle={styles.content}>
-              <View style={styles.rateCard}>
-                <Sparkles size={16} color={darkTheme.primary} />
-                <Text style={styles.rateText}>1 credit = 1,000 chat characters</Text>
-              </View>
-
-              {statusMessage && (
-                <View style={styles.successBanner}>
-                  <Text style={styles.successBannerText}>{statusMessage}</Text>
-                </View>
-              )}
-
-              {errorMessage && (
-                <View style={styles.errorBanner}>
-                  <Text style={styles.errorBannerText}>{errorMessage}</Text>
-                </View>
-              )}
-
-              {CREDIT_STORE_PACKS.map((pack) => (
-                <View key={pack.id} style={[styles.packCard, 'badge' in pack && pack.badge === 'MOST POPULAR' && styles.popularPack]}>
-                  <View style={styles.packInfo}>
-                    <View style={styles.packNameRow}>
-                      <Text style={styles.packName}>{pack.name}</Text>
-                      {'badge' in pack && pack.badge && <Text style={styles.badge}>{pack.badge}</Text>}
-                    </View>
-                    <Text style={styles.packCredits}>{pack.credits} credits</Text>
-                  </View>
-                  <TouchableOpacity
-                    style={[styles.buyButton, busyProduct !== null && styles.buyDisabled]}
-                    disabled={busyProduct !== null}
-                    onPress={() => void startPurchase(pack.id)}
-                  >
-                    {busyProduct === pack.id ? (
-                      <ActivityIndicator color="#0B0F19" size="small" />
-                    ) : (
-                      <Text style={styles.buyText}>{pack.price}</Text>
-                    )}
-                  </TouchableOpacity>
-                </View>
-              ))}
-
-              <View style={styles.secureRow}>
-                <ShieldCheck size={14} color={darkTheme.textMuted} />
-                <Text style={styles.helperText}>Secured by Razorpay • UPI, Cards & Netbanking</Text>
-              </View>
-
-              <TouchableOpacity style={styles.historyButton} onPress={() => setShowHistory(true)}>
-                <Text style={styles.historyButtonText}>View transaction history</Text>
-              </TouchableOpacity>
-            </ScrollView>
-          )}
-        </View>
-      </View>
-    </Modal>
+    <CreditStoreSheet
+      visible={visible}
+      onClose={close}
+      balance={balance}
+      transactions={transactions}
+      showHistory={showHistory}
+      onToggleHistory={setShowHistory}
+      busyProduct={busyProduct}
+      statusMessage={statusMessage}
+      errorMessage={errorMessage}
+      onPurchase={(productId) => void startPurchase(productId)}
+    />
   );
 }

@@ -1,6 +1,6 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator, Platform } from 'react-native';
-import { useRouter } from 'expo-router';
+import { Redirect, useRootNavigationState } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useAuthStore } from '../store/auth.store';
 import { darkTheme } from '../theme/colors';
@@ -8,54 +8,48 @@ import { KrishnaAvatar } from '../components/KrishnaAvatar';
 import { checkBackendHealth } from '../lib/api-client';
 import { SacredCosmicBackground } from '../components/sanctuary/SacredCosmicBackground';
 import { KrishnaPeacockHalo } from '../components/sanctuary/SacredIcons';
+import { useSanctuaryLayout } from '../theme/responsive';
 
 export default function InitialSplashScreen() {
-  const router = useRouter();
+  const rootNavigationState = useRootNavigationState();
+  const layout = useSanctuaryLayout();
   const token = useAuthStore((s) => s.token);
   const isHydrated = useAuthStore((s) => s.isHydrated);
+  const [fallbackReady, setFallbackReady] = useState(false);
 
   useEffect(() => {
-    // Hide the native splash screen immediately when component mounts
-    SplashScreen.hideAsync().catch(() => { });
+    // Silently pre-warm server & database pool early
+    checkBackendHealth().catch(() => {});
 
-    // Silently pre-warm Render server & database pool early to eliminate cold starts
-    checkBackendHealth().catch(() => { });
+    // Safety fallback if AsyncStorage hydration takes longer than 700ms
+    const timer = setTimeout(() => {
+      setFallbackReady(true);
+    }, 700);
+    return () => clearTimeout(timer);
+  }, []);
 
-    // If storage is already hydrated or a token is already present in store
-    if (isHydrated || token) {
-      const timer = setTimeout(() => {
-        const activeToken = useAuthStore.getState().token;
-        if (activeToken) {
-          router.replace('/chat');
-        } else {
-          router.replace('/(auth)/onboarding');
-        }
-      }, 350);
-      return () => clearTimeout(timer);
-    }
-
-    // Awaiting AsyncStorage hydration with fallback
-    const fallbackTimer = setTimeout(() => {
-      const currentToken = useAuthStore.getState().token;
-      if (currentToken) {
-        router.replace('/chat');
-      } else {
-        router.replace('/(auth)/onboarding');
-      }
-    }, 1200);
-    return () => clearTimeout(fallbackTimer);
-  }, [token, isHydrated]);
+  // Only redirect once the Expo Router Root Layout navigator is mounted AND auth is ready
+  if (rootNavigationState?.key && (isHydrated || fallbackReady)) {
+    return <Redirect href={token ? '/chat' : '/(auth)/onboarding'} />;
+  }
 
   return (
-    <View style={styles.container}>
+    <View
+      style={styles.container}
+      onLayout={() => {
+        SplashScreen.hideAsync().catch(() => {});
+      }}
+    >
       <SacredCosmicBackground />
       <View style={styles.haloWrap}>
-        <KrishnaPeacockHalo size={108}>
-          <KrishnaAvatar size={108} />
+        <KrishnaPeacockHalo size={layout.splashHeroSize}>
+          <KrishnaAvatar size={layout.splashHeroSize} />
         </KrishnaPeacockHalo>
       </View>
-      <Text style={styles.title}>Talk to Krishna</Text>
-      <Text style={styles.subtitle}>Timeless wisdom for the modern mind</Text>
+      <Text style={[styles.title, { fontSize: layout.welcomeTitleSize + 2 }]}>Talk to Krishna</Text>
+      <Text style={[styles.subtitle, { fontSize: layout.isTablet ? 17 : 15 }]}>
+        Timeless wisdom for the modern mind
+      </Text>
       <ActivityIndicator size="small" color={darkTheme.primary} style={styles.loader} />
     </View>
   );

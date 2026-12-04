@@ -2,16 +2,18 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, SafeAreaView, Platform } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 import { darkTheme } from '../../theme/colors';
 import { checkBackendHealth } from '../../lib/api-client';
 import { useAuthStore } from '../../store/auth.store';
 import { SacredCosmicBackground } from '../../components/sanctuary/SacredCosmicBackground';
 import { KrishnaPeacockHalo } from '../../components/sanctuary/SacredIcons';
 import { KrishnaAvatar } from '../../components/KrishnaAvatar';
+import { useSanctuaryLayout } from '../../theme/responsive';
 
 export function ErrorBoundary({ error, retry }: { error: Error; retry: () => void }) {
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={styles.safeArea} onLayout={() => { SplashScreen.hideAsync().catch(() => {}); }}>
       <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
         <Text style={styles.title}>Notice</Text>
         <Text style={styles.description}>{error?.message || 'An error occurred.'}</Text>
@@ -25,6 +27,7 @@ export function ErrorBoundary({ error, retry }: { error: Error; retry: () => voi
 
 export default function OnboardingScreen() {
   const router = useRouter();
+  const layout = useSanctuaryLayout();
   const token = useAuthStore((s) => s.token);
 
   React.useEffect(() => {
@@ -39,22 +42,32 @@ export default function OnboardingScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={styles.safeArea} onLayout={() => { SplashScreen.hideAsync().catch(() => {}); }}>
       <SacredCosmicBackground />
-      <View style={styles.container}>
+      <View
+        style={[
+          styles.container,
+          {
+            padding: layout.isTablet ? 36 : layout.isCompact ? 18 : 24,
+            width: '100%',
+            maxWidth: layout.isTablet ? 600 : undefined,
+            alignSelf: 'center',
+          },
+        ]}
+      >
         {/* Header */}
         <View style={styles.header}>
-          <Text style={styles.brandTitle}>Talk to Krishna</Text>
+          <Text style={[styles.brandTitle, layout.isTablet && { fontSize: 18 }]}>Talk to Krishna</Text>
           <TouchableOpacity onPress={handleStart} activeOpacity={0.7}>
-            <Text style={styles.skipButton}>Sign In</Text>
+            <Text style={[styles.skipButton, layout.isTablet && { fontSize: 15 }]}>Sign In</Text>
           </TouchableOpacity>
         </View>
 
         {/* Single Welcome Slide */}
         <View style={styles.content}>
           <View style={styles.haloSpacer}>
-            <KrishnaPeacockHalo size={118}>
-              <KrishnaAvatar size={118} />
+            <KrishnaPeacockHalo size={layout.onboardingHeroSize}>
+              <KrishnaAvatar size={layout.onboardingHeroSize} />
             </KrishnaPeacockHalo>
           </View>
 
@@ -62,8 +75,18 @@ export default function OnboardingScreen() {
             <Text style={styles.accentBadgeText}>Timeless Guidance</Text>
           </View>
 
-          <Text style={styles.title}>A Guide for Life’s Battlefield</Text>
-          <Text style={styles.description}>
+          <Text style={[styles.title, { fontSize: layout.welcomeTitleSize }]}>
+            A Guide for Life’s Battlefield
+          </Text>
+          <Text
+            style={[
+              styles.description,
+              {
+                fontSize: layout.isTablet ? 16.5 : layout.isCompact ? 13.5 : 15,
+                lineHeight: layout.isTablet ? 26 : 23,
+              },
+            ]}
+          >
             Like Arjuna at Kurukshetra, we all face moments of overwhelm, heartbreak, and difficult moral choices.
             Here, speak your heart freely and receive authentic wisdom drawn from the Mahabharata and Bhagavad Gita.
           </Text>

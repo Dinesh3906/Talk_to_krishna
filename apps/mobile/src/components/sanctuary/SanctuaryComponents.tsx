@@ -14,6 +14,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
 import { darkTheme } from '../../theme/colors';
+import { useSanctuaryLayout } from '../../theme/responsive';
 import {
   OrnateInputCrest,
   PeacockFluteSendIcon,
@@ -71,9 +72,16 @@ interface StarterPromptCardProps {
   starter: StarterPromptConfig;
   index: number;
   onPress: () => void;
+  cardWidth?: number;
 }
 
-export const StarterPromptCard: React.FC<StarterPromptCardProps> = ({ starter, index, onPress }) => {
+export const StarterPromptCard: React.FC<StarterPromptCardProps> = ({
+  starter,
+  index,
+  onPress,
+  cardWidth,
+}) => {
+  const layout = useSanctuaryLayout();
   const entrance = useRef(new Animated.Value(0)).current;
   const pressScale = useRef(new Animated.Value(1)).current;
 
@@ -110,12 +118,17 @@ export const StarterPromptCard: React.FC<StarterPromptCardProps> = ({ starter, i
     outputRange: [18, 0],
   });
 
+  const rightPad = Math.round(layout.starterWatermarkSize * 1.02) + 4;
+
   return (
     <Animated.View
-      style={{
-        opacity: entrance,
-        transform: [{ translateY }, { scale: pressScale }],
-      }}
+      style={[
+        cardWidth ? { width: cardWidth } : { width: '100%' },
+        {
+          opacity: entrance,
+          transform: [{ translateY }, { scale: pressScale }],
+        },
+      ]}
     >
       <TouchableOpacity
         onPress={onPress}
@@ -133,7 +146,15 @@ export const StarterPromptCard: React.FC<StarterPromptCardProps> = ({ starter, i
             colors={starter.gradient}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
-            style={styles.starterCard}
+            style={[
+              styles.starterCard,
+              {
+                minHeight: layout.starterCardMinHeight,
+                paddingVertical: layout.starterCardPadV,
+                paddingHorizontal: layout.starterCardPadH,
+                gap: layout.isCompact ? 10 : 12,
+              },
+            ]}
           >
             {/* Subtle Cosmic Dust Speckle Layer */}
             <Svg
@@ -151,17 +172,50 @@ export const StarterPromptCard: React.FC<StarterPromptCardProps> = ({ starter, i
               <Circle cx="308" cy="64" r="0.8" fill="#FDE68A" opacity="0.35" />
             </Svg>
 
-            <View style={styles.starterWatermark} pointerEvents="none">
-              <StarterWatermarkIcon kind={starter.watermark} />
+            <View
+              style={[
+                styles.starterLeftIconWrap,
+                {
+                  width: layout.starterLeftIconSize,
+                  height: layout.starterLeftIconSize,
+                },
+              ]}
+            >
+              <StarterLeftIcon kind={starter.leftIcon} size={layout.starterLeftIconSize} />
             </View>
-            <View style={styles.starterLeftIconWrap}>
-              <StarterLeftIcon kind={starter.leftIcon} />
-            </View>
-            <View style={styles.starterTextContainer}>
-              <Text style={styles.starterTitle}>{starter.title}</Text>
-              <Text style={styles.starterPrompt} numberOfLines={2}>
+
+            <View style={[styles.starterTextContainer, { paddingRight: rightPad }]}>
+              <Text
+                style={[styles.starterTitle, { fontSize: layout.starterTitleSize }]}
+                numberOfLines={1}
+              >
+                {starter.title}
+              </Text>
+              <Text
+                style={[
+                  styles.starterPrompt,
+                  {
+                    fontSize: layout.starterPromptSize,
+                    lineHeight: layout.starterPromptLineHeight,
+                  },
+                ]}
+                numberOfLines={2}
+              >
                 {starter.prompt}
               </Text>
+            </View>
+
+            <View
+              style={[
+                styles.starterWatermark,
+                { right: layout.isCompact ? 6 : 8 },
+              ]}
+              pointerEvents="none"
+            >
+              <StarterWatermarkIcon
+                kind={starter.watermark}
+                size={layout.starterWatermarkSize}
+              />
             </View>
           </LinearGradient>
         </LinearGradient>
@@ -176,6 +230,7 @@ interface SanctuaryInputBarProps {
   onSend: () => void;
   isStreaming: boolean;
   placeholder?: string;
+  keyboardOpen?: boolean;
 }
 
 export const SanctuaryInputBar: React.FC<SanctuaryInputBarProps> = ({
@@ -184,8 +239,10 @@ export const SanctuaryInputBar: React.FC<SanctuaryInputBarProps> = ({
   onSend,
   isStreaming,
   placeholder = 'Ask Krishna for guidance...',
+  keyboardOpen = false,
 }) => {
   const insets = useSafeAreaInsets();
+  const layout = useSanctuaryLayout();
   const [focused, setFocused] = useState(false);
   const sendScale = useRef(new Animated.Value(1)).current;
   const hasText = value.trim().length > 0;
@@ -199,39 +256,57 @@ export const SanctuaryInputBar: React.FC<SanctuaryInputBarProps> = ({
     }
   }, [hasText, sendScale]);
 
-  const bottomPad = Math.max(insets.bottom, 10);
+  const bottomPad = keyboardOpen
+    ? 8
+    : Math.max(insets.bottom, layout.isTablet ? 14 : 10);
 
   return (
-    <View style={[styles.consoleOuter, { paddingBottom: bottomPad }]}>
+    <View
+      style={[
+        styles.consoleOuter,
+        {
+          paddingBottom: bottomPad,
+          paddingHorizontal: layout.isTablet ? layout.horizontalPadding : layout.isCompact ? 10 : 12,
+          paddingTop: layout.isCompact ? 9 : 11,
+        },
+      ]}
+    >
       {/* Beveled Top Gold Molding & Integrated Lotus Finial Crest */}
       <LinearGradient
-        colors={['rgba(184, 134, 59, 0.35)', 'rgba(248, 222, 152, 0.82)', 'rgba(184, 134, 59, 0.35)']}
+        colors={['rgba(184, 134, 59, 0.35)', 'rgba(248, 222, 152, 0.86)', 'rgba(184, 134, 59, 0.35)']}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 0 }}
         style={styles.topMolding}
       />
       <View style={styles.crestAnchor} pointerEvents="none">
-        <OrnateInputCrest />
+        <OrnateInputCrest width={layout.isTablet ? 112 : 96} />
       </View>
 
       <LinearGradient
         colors={
           focused
-            ? ['rgba(248, 222, 152, 0.85)', 'rgba(212, 175, 55, 0.45)', 'rgba(248, 222, 152, 0.85)']
-            : ['rgba(230, 194, 122, 0.56)', 'rgba(184, 134, 59, 0.24)', 'rgba(230, 194, 122, 0.56)']
+            ? ['rgba(248, 222, 152, 0.88)', 'rgba(212, 175, 55, 0.48)', 'rgba(248, 222, 152, 0.88)']
+            : ['rgba(230, 194, 122, 0.58)', 'rgba(184, 134, 59, 0.28)', 'rgba(230, 194, 122, 0.58)']
         }
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
-        style={styles.inputGoldFrame}
+        style={[
+          styles.inputGoldFrame,
+          {
+            width: '100%',
+            maxWidth: layout.inputMaxWidth,
+            alignSelf: 'center',
+          },
+        ]}
       >
         <LinearGradient
           colors={['rgba(16, 22, 46, 0.96)', 'rgba(9, 14, 30, 0.98)']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
-          style={styles.inputWrapper}
+          style={[styles.inputWrapper, { minHeight: layout.inputMinHeight }]}
         >
           <TextInput
-            style={styles.textInput}
+            style={[styles.textInput, { fontSize: layout.inputFontSize }]}
             placeholder={placeholder}
             placeholderTextColor="rgba(226, 232, 240, 0.56)"
             value={value}
@@ -255,7 +330,10 @@ export const SanctuaryInputBar: React.FC<SanctuaryInputBarProps> = ({
                 {isStreaming ? (
                   <ActivityIndicator size="small" color={darkTheme.primary} />
                 ) : (
-                  <PeacockFluteSendIcon disabled={!hasText} />
+                  <PeacockFluteSendIcon
+                    disabled={!hasText}
+                    height={layout.isCompact ? 36 : 40}
+                  />
                 )}
               </TouchableOpacity>
             </Animated.View>
@@ -343,47 +421,37 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     borderRadius: 14,
-    paddingVertical: 13,
-    paddingHorizontal: 14,
-    gap: 12,
-    minHeight: 78,
     overflow: 'hidden',
     position: 'relative',
     borderWidth: 0.6,
     borderColor: 'rgba(248, 222, 152, 0.16)',
   },
   starterLeftIconWrap: {
-    width: 44,
-    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
   },
   starterTextContainer: {
     flex: 1,
-    paddingRight: 48,
   },
   starterTitle: {
     color: '#FAF0D6',
     fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-    fontSize: 15,
     fontWeight: '700',
     marginBottom: 3,
     letterSpacing: 0.2,
   },
   starterPrompt: {
     color: 'rgba(232, 238, 248, 0.88)',
-    fontSize: 12.2,
-    lineHeight: 16.8,
   },
   starterWatermark: {
     position: 'absolute',
-    right: 6,
-    bottom: 6,
+    top: 0,
+    bottom: 0,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   consoleOuter: {
     backgroundColor: '#070B18',
-    paddingHorizontal: 12,
-    paddingTop: 11,
     position: 'relative',
   },
   topMolding: {
@@ -416,12 +484,10 @@ const styles = StyleSheet.create({
     paddingLeft: 14,
     paddingRight: 8,
     paddingVertical: 5,
-    minHeight: 54,
   },
   textInput: {
     flex: 1,
     color: '#FAF0D6',
-    fontSize: 14.5,
     maxHeight: 110,
     paddingTop: 6,
     paddingBottom: 6,
@@ -438,7 +504,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   sendButton: {
-    minWidth: 56,
+    minWidth: 50,
     height: 40,
     alignItems: 'center',
     justifyContent: 'center',

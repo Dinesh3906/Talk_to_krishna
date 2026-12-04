@@ -6,7 +6,6 @@ import {
   TouchableOpacity,
   ScrollView,
   Animated,
-  Dimensions,
   Modal,
   TouchableWithoutFeedback,
   Alert,
@@ -17,6 +16,7 @@ import { useRouter } from 'expo-router';
 import { useAuthStore } from '../store/auth.store';
 import { useChatStore } from '../store/chat.store';
 import { darkTheme } from '../theme/colors';
+import { useSanctuaryLayout } from '../theme/responsive';
 import { KrishnaAvatar } from './KrishnaAvatar';
 import { DaanPetiModal } from './DaanPetiModal';
 
@@ -34,9 +34,6 @@ import {
   BookOpen,
   Crown,
 } from 'lucide-react-native';
-
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const DRAWER_WIDTH = Math.min(SCREEN_WIDTH * 0.82, 340);
 
 interface ChatDrawerProps {
   visible: boolean;
@@ -56,12 +53,13 @@ export function ChatDrawer({
   onOpenDaanPeti,
 }: ChatDrawerProps) {
   const router = useRouter();
+  const { drawerWidth } = useSanctuaryLayout();
   const { user, logout } = useAuthStore();
   const { conversations, fetchConversations, deleteConversation, isLoading } = useChatStore();
 
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [showDaanPeti, setShowDaanPeti] = useState(false);
-  const slideAnim = useRef(new Animated.Value(-DRAWER_WIDTH)).current;
+  const slideAnim = useRef(new Animated.Value(-drawerWidth)).current;
   const fadeAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -82,7 +80,7 @@ export function ChatDrawer({
     } else {
       Animated.parallel([
         Animated.timing(slideAnim, {
-          toValue: -DRAWER_WIDTH,
+          toValue: -drawerWidth,
           duration: 200,
           useNativeDriver: true,
         }),
@@ -93,7 +91,7 @@ export function ChatDrawer({
         }),
       ]).start();
     }
-  }, [visible]);
+  }, [visible, drawerWidth]);
 
   const handleLogout = () => {
     setShowProfileMenu(false);
@@ -119,7 +117,7 @@ export function ChatDrawer({
     );
   };
 
-  if (!visible && (slideAnim as any)._value === -DRAWER_WIDTH) {
+  if (!visible && (slideAnim as any)._value <= -drawerWidth) {
     return null;
   }
 
@@ -134,7 +132,7 @@ export function ChatDrawer({
         </TouchableWithoutFeedback>
 
         {/* Drawer content */}
-        <Animated.View style={[styles.drawer, { transform: [{ translateX: slideAnim }] }]}>
+        <Animated.View style={[styles.drawer, { width: drawerWidth, transform: [{ translateX: slideAnim }] }]}>
           {/* Header */}
           <View style={styles.header}>
             <View style={styles.brandRow}>
@@ -323,7 +321,6 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0, 0, 0, 0.65)',
   },
   drawer: {
-    width: DRAWER_WIDTH,
     height: '100%',
     backgroundColor: '#0B1021',
     borderRightWidth: 1,

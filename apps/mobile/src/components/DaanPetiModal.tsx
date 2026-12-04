@@ -6,13 +6,12 @@ import {
   TouchableOpacity,
   ScrollView,
   Image,
-  Dimensions,
+  useWindowDimensions,
   TouchableWithoutFeedback,
 } from 'react-native';
 import { X, Sparkles, Globe } from 'lucide-react-native';
 import { darkTheme } from '../theme/colors';
 
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 const daanPetiBoxImage = require('../../assets/images/daan-peti-box.png');
 const qrCodeImage = require('../../assets/images/daan-peti-qr.png');
 
@@ -67,9 +66,14 @@ const MESSAGES: LanguageContent[] = [
 ];
 
 export const DaanPetiModal: React.FC<DaanPetiModalProps> = ({ visible, onClose }) => {
+  const { width, height } = useWindowDimensions();
   const [selectedLang, setSelectedLang] = useState<LanguageKey>('english');
 
   if (!visible) return null;
+
+  const modalWidth = Math.min(width * 0.94, width >= 600 ? 520 : 430);
+  const modalHeight = Math.min(height * 0.86, 760);
+  const qrSize = Math.min(width * 0.56, 220);
 
   const displayedMessages =
     selectedLang === 'all'
@@ -82,7 +86,7 @@ export const DaanPetiModal: React.FC<DaanPetiModalProps> = ({ visible, onClose }
         <View style={styles.backdrop} />
       </TouchableWithoutFeedback>
 
-      <View style={styles.modalCard}>
+      <View style={[styles.modalCard, { width: modalWidth, height: modalHeight }]}>
         {/* Header */}
         <View style={styles.header}>
           <View style={styles.headerTitleRow}>
@@ -114,7 +118,7 @@ export const DaanPetiModal: React.FC<DaanPetiModalProps> = ({ visible, onClose }
             </View>
 
             <View style={styles.qrCard}>
-              <Image source={qrCodeImage} style={styles.qrImage} resizeMode="contain" />
+              <Image source={qrCodeImage} style={{ width: qrSize, height: qrSize }} resizeMode="contain" />
             </View>
             <Text style={styles.scanNotice}>
               Scan PhonePe QR Code with any UPI App
@@ -211,8 +215,6 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.82)',
   },
   modalCard: {
-    width: Math.min(SCREEN_WIDTH * 0.94, 430),
-    height: Math.min(SCREEN_HEIGHT * 0.86, 720),
     backgroundColor: '#0F1523',
     borderRadius: 20,
     borderWidth: 1.5,
@@ -320,10 +322,6 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.25,
     shadowRadius: 10,
     elevation: 8,
-  },
-  qrImage: {
-    width: Math.min(SCREEN_WIDTH * 0.58, 210),
-    height: Math.min(SCREEN_WIDTH * 0.58, 210),
   },
   scanNotice: {
     color: darkTheme.textSecondary,

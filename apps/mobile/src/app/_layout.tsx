@@ -4,6 +4,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { Asset } from 'expo-asset';
 import * as SplashScreen from 'expo-splash-screen';
 import { useAuthStore } from '../store/auth.store';
 import { darkTheme } from '../theme/colors';
@@ -12,6 +13,10 @@ import { KrishnaAvatar } from '../components/KrishnaAvatar';
 const queryClient = new QueryClient();
 
 export function ErrorBoundary({ error, retry }: { error: Error; retry: () => void }) {
+  useEffect(() => {
+    SplashScreen.hideAsync().catch(() => {});
+  }, []);
+
   return (
     <View style={styles.errorContainer}>
       <View style={styles.errorIconCircle}>
@@ -32,9 +37,24 @@ export default function RootLayout() {
   const initialize = useAuthStore((s) => s.initialize);
 
   useEffect(() => {
-    // Hide the native splash screen as soon as React root renders
-    SplashScreen.hideAsync().catch(() => {});
+    // Preload core sanctuary images so the first frame paints immediately without blank/black delay
+    Asset.loadAsync([
+      require('../../assets/images/sacred-bg-nebula.jpg'),
+      require('../../assets/images/sacred-bg-top.png'),
+      require('../../assets/images/sacred-bg-bottom.png'),
+      require('../../assets/images/krishna-hero-sacred.png'),
+      require('../../assets/images/symbols/symbol-bow.png'),
+      require('../../assets/images/symbols/symbol-chariot.png'),
+      require('../../assets/images/symbols/symbol-dove.png'),
+      require('../../assets/images/symbols/symbol-lotus.png'),
+      require('../../assets/images/symbols/symbol-scales.png'),
+      require('../../assets/images/symbols/symbol-wheel.png'),
+      require('../../assets/images/symbols/symbol-flame.png'),
+      require('../../assets/images/symbols/symbol-meditate.png'),
+    ]).catch(() => {});
+
     initialize().catch(() => {});
+    SplashScreen.hideAsync().catch(() => {});
   }, []);
 
   return (

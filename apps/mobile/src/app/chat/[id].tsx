@@ -3,7 +3,6 @@ import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
   FlatList,
   TouchableOpacity,
   KeyboardAvoidingView,
@@ -17,9 +16,11 @@ import {
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useChatStore } from '../../store/chat.store';
 import { useAuthStore } from '../../store/auth.store';
 import { darkTheme } from '../../theme/colors';
+import { useSanctuaryLayout, useAndroidKeyboardOverlap } from '../../theme/responsive';
 import { KrishnaAvatar } from '../../components/KrishnaAvatar';
 import {
   BookOpen,
@@ -44,6 +45,8 @@ import {
 
 export default function ChatScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const layout = useSanctuaryLayout();
   const params = useLocalSearchParams<{ id: string; initialPrompt?: string }>();
   const conversationId = params.id as string;
   const initialPrompt = params.initialPrompt;
@@ -68,6 +71,8 @@ export default function ChatScreen() {
   const [quoteCardMessage, setQuoteCardMessage] = useState<Message | null>(null);
 
   const flatListRef = useRef<FlatList>(null);
+  const [rootHeight, setRootHeight] = useState(0);
+  const androidKeyboardOverlap = useAndroidKeyboardOverlap(rootHeight);
 
   useEffect(() => {
     if (conversationId) {
@@ -174,8 +179,8 @@ export default function ChatScreen() {
             </View>
           )}
 
-          <View style={[styles.bubble, isUser ? styles.userBubble : styles.krishnaBubble]}>
-            <Text style={[styles.messageText, isUser ? styles.userText : styles.krishnaText]}>
+          <View style={[styles.bubble, { maxWidth: layout.bubbleMaxWidthPercent }, isUser ? styles.userBubble : styles.krishnaBubble]}>
+            <Text style={[styles.messageText, { fontSize: layout.messageFontSize, lineHeight: layout.messageLineHeight }, isUser ? styles.userText : styles.krishnaText]}>
               {isUser ? item.content : sanitizeConversationalText(item.content)}
             </Text>
 
@@ -213,16 +218,29 @@ export default function ChatScreen() {
     );
   };
 
+  const keyboardOpen = androidKeyboardOverlap > 0;
+  const bottomPad = keyboardOpen ? 8 : Math.max(insets.bottom, layout.isTablet ? 14 : 10);
+  const bgDockOffset = bottomPad + layout.inputMinHeight + 16 + androidKeyboardOverlap;
+
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <SacredCosmicBackground />
+    <View
+      style={styles.safeArea}
+      onLayout={(e) => setRootHeight(e.nativeEvent.layout.height)}
+    >
+      <SacredCosmicBackground bottomOffset={bgDockOffset} />
 
       <LinearGradient
         colors={['rgba(7, 11, 24, 0.88)', 'rgba(11, 16, 33, 0.45)', 'rgba(11, 16, 33, 0)']}
-        style={styles.header}
+        style={[
+          styles.header,
+          {
+            paddingHorizontal: layout.topBarPaddingH,
+            paddingTop: Math.max(insets.top, 8) + 4,
+          },
+        ]}
       >
         <TouchableOpacity onPress={handleGoBack} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-          <MandalaMenuIcon isBack />
+          <MandalaMenuIcon isBack size={layout.menuIconSize} />
         </TouchableOpacity>
         <View style={styles.headerAvatarContainer}>
           <KrishnaAvatar size={30} />
@@ -247,8 +265,8 @@ export default function ChatScreen() {
       )}
 
       <KeyboardAvoidingView
-        style={styles.chatArea}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={[styles.chatArea, androidKeyboardOverlap > 0 && { paddingBottom: androidKeyboardOverlap }]}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
       >
         <FlatList
@@ -256,7 +274,15 @@ export default function ChatScreen() {
           data={activeConversation?.messages || []}
           keyExtractor={(item) => item.id}
           renderItem={renderMessageItem}
-          contentContainerStyle={styles.listContainer}
+          contentContainerStyle={[
+            styles.listContainer,
+            {
+              paddingHorizontal: layout.horizontalPadding,
+              width: '100%',
+              maxWidth: layout.contentMaxWidth,
+              alignSelf: 'center',
+            },
+          ]}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: true })}
@@ -267,9 +293,9 @@ export default function ChatScreen() {
                   <View style={styles.krishnaAvatar}>
                     <KrishnaAvatar size={28} />
                   </View>
-                  <View style={[styles.bubble, styles.krishnaBubble]}>
+                  <View style={[styles.bubble, { maxWidth: layout.bubbleMaxWidthPercent }, styles.krishnaBubble]}>
                     {streamingContent ? (
-                      <Text style={[styles.messageText, styles.krishnaText]}>
+                      <Text style={[styles.messageText, { fontSize: layout.messageFontSize, lineHeight: layout.messageLineHeight }, styles.krishnaText]}>
                         {sanitizeConversationalText(streamingContent)}
                       </Text>
                     ) : (
@@ -300,6 +326,7 @@ export default function ChatScreen() {
           onChangeText={setInputMessage}
           onSend={handleSend}
           isStreaming={isStreaming}
+          keyboardOpen={keyboardOpen}
           placeholder={user?.preferredName ? `Reflect with Krishna, ${user.preferredName}...` : 'Ask Krishna for guidance...'}
         />
       </KeyboardAvoidingView>
@@ -307,7 +334,7 @@ export default function ChatScreen() {
       {/* Citation Details Modal */}
       <Modal visible={!!selectedCitation} animationType="fade" transparent>
         <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
+          <View style={[styles.modalContent, { maxWidth: layout.modalMaxWidth }]}>
             <View style={styles.modalHeader}>
               <View style={styles.modalHeaderLeft}>
                 <BookOpen color={darkTheme.primary} size={20} />
@@ -362,7 +389,7 @@ export default function ChatScreen() {
       {/* Share Quote Card Modal */}
       <Modal visible={!!quoteCardMessage} animationType="slide" transparent>
         <View style={styles.modalOverlay}>
-          <View style={styles.cardShareContainer}>
+          <View style={[styles.cardShareContainer, { maxWidth: layout.modalMaxWidth }]}>
             <View style={styles.shareCardHeader}>
               <Text style={styles.shareCardTitle}>Share Sacred Reflection</Text>
               <TouchableOpacity onPress={() => setQuoteCardMessage(null)}>
@@ -399,7 +426,7 @@ export default function ChatScreen() {
           </View>
         </View>
       </Modal>
-    </SafeAreaView>
+    </View>
   );
 }
 

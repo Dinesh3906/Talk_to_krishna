@@ -13,6 +13,7 @@ import {
   BackHandler,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 import { ArrowLeft } from 'lucide-react-native';
 import { useAuthStore } from '../../store/auth.store';
 import { darkTheme } from '../../theme/colors';
@@ -21,12 +22,13 @@ import { KrishnaAvatar } from '../../components/KrishnaAvatar';
 import { checkBackendHealth } from '../../lib/api-client';
 import { SacredCosmicBackground } from '../../components/sanctuary/SacredCosmicBackground';
 import { KrishnaPeacockHalo } from '../../components/sanctuary/SacredIcons';
+import { useSanctuaryLayout } from '../../theme/responsive';
 
 type AuthMode = 'login' | 'signup' | 'verify_otp' | 'forgot_email' | 'forgot_reset';
 
 export function ErrorBoundary({ error, retry }: { error: Error; retry: () => void }) {
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} onLayout={() => { SplashScreen.hideAsync().catch(() => {}); }}>
       <View style={[styles.formCard, { margin: 24, alignItems: 'center' }]}>
         <Text style={styles.cardTitle}>Sanctuary Interruption</Text>
         <Text style={styles.cardSubtitle}>
@@ -43,6 +45,7 @@ export function ErrorBoundary({ error, retry }: { error: Error; retry: () => voi
 export default function LoginScreen() {
 
   const router = useRouter();
+  const layout = useSanctuaryLayout();
   const {
     login,
     signup,
@@ -277,19 +280,30 @@ export default function LoginScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} onLayout={() => { SplashScreen.hideAsync().catch(() => {}); }}>
       <SacredCosmicBackground />
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.keyboardAvoid}
       >
-        <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          contentContainerStyle={[
+            styles.scrollContent,
+            {
+              paddingHorizontal: layout.isTablet ? 36 : layout.isCompact ? 16 : 24,
+              width: '100%',
+              maxWidth: layout.isTablet ? 520 : undefined,
+              alignSelf: 'center',
+            },
+          ]}
+          keyboardShouldPersistTaps="handled"
+        >
           {/* Sacred Sanctuary Header */}
           <View style={styles.header}>
-            <KrishnaPeacockHalo size={90}>
-              <KrishnaAvatar size={90} />
+            <KrishnaPeacockHalo size={layout.loginHeroSize}>
+              <KrishnaAvatar size={layout.loginHeroSize} />
             </KrishnaPeacockHalo>
-            <Text style={styles.appTitle}>Talk to Krishna</Text>
+            <Text style={[styles.appTitle, { fontSize: layout.welcomeTitleSize }]}>Talk to Krishna</Text>
             <Text style={styles.appTagline}>Timeless wisdom for the modern mind</Text>
           </View>
 
