@@ -6,12 +6,12 @@ interface KrishnaAvatarProps {
   style?: StyleProp<ImageStyle>;
 }
 
-const krishnaAvatarImg = require('../../assets/images/krishna-avatar.png');
+const krishnaSacredHeroImg = require('../../assets/images/krishna-hero-sacred.png');
 
 export const KrishnaAvatar: React.FC<KrishnaAvatarProps> = ({ size = 28, style }) => {
   return (
     <Image
-      source={krishnaAvatarImg}
+      source={krishnaSacredHeroImg}
       style={[
         {
           width: size,

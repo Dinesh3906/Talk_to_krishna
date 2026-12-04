@@ -19,6 +19,8 @@ import { darkTheme } from '../../theme/colors';
 import { GoogleSignInButton } from '../../components/GoogleSignInButton';
 import { KrishnaAvatar } from '../../components/KrishnaAvatar';
 import { checkBackendHealth } from '../../lib/api-client';
+import { SacredCosmicBackground } from '../../components/sanctuary/SacredCosmicBackground';
+import { KrishnaPeacockHalo } from '../../components/sanctuary/SacredIcons';
 
 type AuthMode = 'login' | 'signup' | 'verify_otp' | 'forgot_email' | 'forgot_reset';
 
@@ -276,14 +278,17 @@ export default function LoginScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
+      <SacredCosmicBackground />
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.keyboardAvoid}
       >
         <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
-          {/* Classical Header */}
+          {/* Sacred Sanctuary Header */}
           <View style={styles.header}>
-            <KrishnaAvatar size={76} style={styles.sacredAvatar} />
+            <KrishnaPeacockHalo size={90}>
+              <KrishnaAvatar size={90} />
+            </KrishnaPeacockHalo>
             <Text style={styles.appTitle}>Talk to Krishna</Text>
             <Text style={styles.appTagline}>Timeless wisdom for the modern mind</Text>
           </View>
@@ -644,7 +649,7 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0B0F19',
+    backgroundColor: '#0B1021',
   },
   keyboardAvoid: {
     flex: 1,
@@ -653,27 +658,20 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: 'center',
     paddingHorizontal: 24,
-    paddingVertical: 32,
+    paddingVertical: 28,
   },
   header: {
     alignItems: 'center',
-    marginBottom: 24,
-  },
-  sacredAvatar: {
-    marginBottom: 16,
-    borderWidth: 2,
-    borderColor: darkTheme.primary,
-    shadowColor: darkTheme.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.4,
-    shadowRadius: 12,
+    marginBottom: 18,
   },
   appTitle: {
-    color: '#F8FAFC',
-    fontSize: 24,
+    color: '#F5D692',
+    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
+    fontSize: 26,
     fontWeight: '700',
-    letterSpacing: 0.3,
-    marginBottom: 6,
+    letterSpacing: 0.4,
+    marginTop: 4,
+    marginBottom: 4,
   },
   appTagline: {
     color: darkTheme.textSecondary,
@@ -738,16 +736,16 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   formCard: {
-    backgroundColor: '#131A2B',
-    borderRadius: 16,
+    backgroundColor: 'rgba(14, 21, 45, 0.86)',
+    borderRadius: 18,
     padding: 20,
     borderWidth: 1,
-    borderColor: '#1E293B',
+    borderColor: 'rgba(230, 194, 122, 0.36)',
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 10,
-    elevation: 4,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.35,
+    shadowRadius: 16,
+    elevation: 6,
   },
   cardTitle: {
     color: '#F8FAFC',

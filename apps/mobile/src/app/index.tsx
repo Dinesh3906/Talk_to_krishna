@@ -1,11 +1,13 @@
 import React, { useEffect } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ActivityIndicator, Platform } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useAuthStore } from '../store/auth.store';
 import { darkTheme } from '../theme/colors';
 import { KrishnaAvatar } from '../components/KrishnaAvatar';
 import { checkBackendHealth } from '../lib/api-client';
+import { SacredCosmicBackground } from '../components/sanctuary/SacredCosmicBackground';
+import { KrishnaPeacockHalo } from '../components/sanctuary/SacredIcons';
 
 export default function InitialSplashScreen() {
   const router = useRouter();
@@ -46,8 +48,11 @@ export default function InitialSplashScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.lotusCircle}>
-        <KrishnaAvatar size={90} />
+      <SacredCosmicBackground />
+      <View style={styles.haloWrap}>
+        <KrishnaPeacockHalo size={108}>
+          <KrishnaAvatar size={108} />
+        </KrishnaPeacockHalo>
       </View>
       <Text style={styles.title}>Talk to Krishna</Text>
       <Text style={styles.subtitle}>Timeless wisdom for the modern mind</Text>
@@ -59,35 +64,19 @@ export default function InitialSplashScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: darkTheme.background,
+    backgroundColor: '#0B1021',
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
   },
-  lotusCircle: {
-    width: 96,
-    height: 96,
-    borderRadius: 48,
-    backgroundColor: darkTheme.surface,
-    borderWidth: 1.5,
-    borderColor: darkTheme.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 24,
-    shadowColor: darkTheme.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 16,
-    elevation: 8,
-  },
-  omSymbol: {
-    fontSize: 44,
-    color: darkTheme.primary,
+  haloWrap: {
+    marginBottom: 16,
   },
   title: {
-    fontSize: 28,
+    fontSize: 29,
+    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
     fontWeight: '700',
-    color: darkTheme.textPrimary,
+    color: darkTheme.primary,
     letterSpacing: 0.5,
     marginBottom: 8,
   },

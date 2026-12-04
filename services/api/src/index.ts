@@ -102,7 +102,7 @@ app.get('/api/v1/health', async (_req: Request, res: Response) => {
       hasSmtpConfig: Boolean(process.env.SMTP_USER || process.env.GMAIL_USER),
       hasResendConfig: Boolean(process.env.RESEND_API_KEY && process.env.RESEND_API_KEY !== 're_123'),
       timestamp: new Date().toISOString(),
-      version: '1.1.3-brevo-https-delivery',
+      version: '1.2.0-sanctuary-hinglish',
     });
   } catch (err: any) {
     return res.status(503).json({

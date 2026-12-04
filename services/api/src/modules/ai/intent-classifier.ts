@@ -61,9 +61,10 @@ export class IntentClassifier {
 
     // 2. Casual Banter, Greetings, Humor, Playfulness, Food, & Direct Companion Presence (Strictly non-scriptural)
     const isCasual =
-      /^(hi|hello|hey|good\s*(morning|afternoon|evening)|howdy|sup|pranam|namaste|radhe\s*radhe|hare\s*krishna)\b/i.test(text) ||
-      /^(hey|hi|hello|pranam|namaste|radhe\s*radhe)\s*(krishna|lord krishna|shri krishna|bhagavan|kanha|vasudeva)\b/i.test(text) ||
+      /^(hi|hello|hey|good\s*(morning|afternoon|evening)|howdy|sup|pranam|namaste|radhe\s*radhe|radhe\s*krishna|jai\s*shri\s*krishna|hare\s*krishna|hare\s*krsna)\b/i.test(text) ||
+      /^(hey|hi|hello|pranam|namaste|radhe\s*radhe|jai\s*shri\s*krishna)\s*(krishna|lord krishna|shri krishna|bhagavan|kanha|vasudeva)\b/i.test(text) ||
       /\b(how are you|how('s| is) it going|what are you doing|just saying hello|who are you|what('s| is) your name|are you (lord )?krishna)\b/i.test(text) ||
+      /\b(kese ho|kaise ho|kya haal|kya chal raha|sab (theek|thik|badhiya|badiya)|main (theek|thik|badhiya|badiya|sahi) (hoon|hun|hu)|a?apki (kripa|krupa)|kem cho|kemon acho|ela unnaru|bagunnara|eppadi irukkinga|hegidira|engane undu|kiddan|kasa ahes|shukriya|dhanyawad)\b/i.test(text) ||
       /\b(what('s| is) your favorite (food|color|dish|sweet|snack)|what do you (like to )?eat|tell me something about yourself)\b/i.test(text) ||
       /\b(can you make me laugh|tell me a (funny )?joke|i('m| am) bored|make me laugh|entertain me|make me smile)\b/i.test(text) ||
       /\b(i just (want|wanted) to talk( to someone)?|just talk to me|don't want advice|i don't have a specific problem|talk to me as krishna)\b/i.test(text) ||

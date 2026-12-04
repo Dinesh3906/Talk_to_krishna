@@ -5,15 +5,12 @@ import {
   StyleSheet,
   SafeAreaView,
   FlatList,
-  TextInput,
   TouchableOpacity,
   KeyboardAvoidingView,
   Platform,
-  ActivityIndicator,
   Modal,
   ScrollView,
   Alert,
-  Image,
   Keyboard,
   BackHandler,
 } from 'react-native';
@@ -38,11 +35,12 @@ import { useCreditStore } from '../../store/credit.store';
 import { CreditsPill } from '../../components/CreditsPill';
 import { CreditStoreModal } from '../../components/CreditStoreModal';
 import { SacredCosmicBackground } from '../../components/sanctuary/SacredCosmicBackground';
+import { MandalaMenuIcon } from '../../components/sanctuary/SacredIcons';
 import {
-  MandalaMenuIcon,
-  OrnateInputCrest,
-  PeacockFluteSendIcon,
-} from '../../components/sanctuary/SacredIcons';
+  AnimatedMessageRow,
+  KrishnaThinkingIndicator,
+  SanctuaryInputBar,
+} from '../../components/sanctuary/SanctuaryComponents';
 
 export default function ChatScreen() {
   const router = useRouter();
@@ -168,52 +166,50 @@ export default function ChatScreen() {
     const isUser = item.sender === 'user';
 
     return (
-      <View style={[styles.messageRow, isUser ? styles.userRow : styles.krishnaRow]}>
-        {!isUser && (
-          <View style={styles.krishnaAvatar}>
-            <Image
-              source={require('../../../assets/images/krishna-logo.png')}
-              style={styles.krishnaAvatarImage}
-              resizeMode="cover"
-            />
-          </View>
-        )}
-
-        <View style={[styles.bubble, isUser ? styles.userBubble : styles.krishnaBubble]}>
-          <Text style={[styles.messageText, isUser ? styles.userText : styles.krishnaText]}>
-            {isUser ? item.content : sanitizeConversationalText(item.content)}
-          </Text>
-
-          {!isUser && item.citations && item.citations.length > 0 && (
-            <View style={styles.citationsContainer}>
-              <Text style={styles.citationsHeader}>SOURCES ANCHORED IN CORPUS:</Text>
-              <View style={styles.citationChipsRow}>
-                {item.citations.map((cit, idx) => (
-                  <TouchableOpacity
-                    key={idx}
-                    style={styles.citationChip}
-                    onPress={() => setSelectedCitation(cit)}
-                  >
-                    <BookOpen color={darkTheme.primary} size={12} />
-                    <Text style={styles.citationChipText}>{cit.sourceReference}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </View>
-          )}
-
+      <AnimatedMessageRow>
+        <View style={[styles.messageRow, isUser ? styles.userRow : styles.krishnaRow]}>
           {!isUser && (
-            <View style={styles.bubbleActionBar}>
-              <TouchableOpacity style={styles.actionIconButton} onPress={() => handleCopy(item.content)}>
-                <Copy color={darkTheme.textMuted} size={15} />
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.actionIconButton} onPress={() => handleShare(item)}>
-                <Share2 color={darkTheme.textMuted} size={15} />
-              </TouchableOpacity>
+            <View style={styles.krishnaAvatar}>
+              <KrishnaAvatar size={28} />
             </View>
           )}
+
+          <View style={[styles.bubble, isUser ? styles.userBubble : styles.krishnaBubble]}>
+            <Text style={[styles.messageText, isUser ? styles.userText : styles.krishnaText]}>
+              {isUser ? item.content : sanitizeConversationalText(item.content)}
+            </Text>
+
+            {!isUser && item.citations && item.citations.length > 0 && (
+              <View style={styles.citationsContainer}>
+                <Text style={styles.citationsHeader}>SOURCES ANCHORED IN CORPUS:</Text>
+                <View style={styles.citationChipsRow}>
+                  {item.citations.map((cit, idx) => (
+                    <TouchableOpacity
+                      key={idx}
+                      style={styles.citationChip}
+                      onPress={() => setSelectedCitation(cit)}
+                    >
+                      <BookOpen color={darkTheme.primary} size={12} />
+                      <Text style={styles.citationChipText}>{cit.sourceReference}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+            )}
+
+            {!isUser && (
+              <View style={styles.bubbleActionBar}>
+                <TouchableOpacity style={styles.actionIconButton} onPress={() => handleCopy(item.content)}>
+                  <Copy color={darkTheme.textMuted} size={15} />
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.actionIconButton} onPress={() => handleShare(item)}>
+                  <Share2 color={darkTheme.textMuted} size={15} />
+                </TouchableOpacity>
+              </View>
+            )}
+          </View>
         </View>
-      </View>
+      </AnimatedMessageRow>
     );
   };
 
@@ -221,28 +217,27 @@ export default function ChatScreen() {
     <SafeAreaView style={styles.safeArea}>
       <SacredCosmicBackground />
 
-      <View style={styles.header}>
+      <LinearGradient
+        colors={['rgba(7, 11, 24, 0.88)', 'rgba(11, 16, 33, 0.45)', 'rgba(11, 16, 33, 0)']}
+        style={styles.header}
+      >
         <TouchableOpacity onPress={handleGoBack} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
           <MandalaMenuIcon isBack />
         </TouchableOpacity>
         <View style={styles.headerAvatarContainer}>
-          <Image
-            source={require('../../../assets/images/krishna-logo.png')}
-            style={styles.headerAvatar}
-            resizeMode="cover"
-          />
+          <KrishnaAvatar size={30} />
         </View>
         <View style={styles.headerCenter}>
           <Text style={styles.headerTitle} numberOfLines={1}>
             {activeConversation?.title || 'Dialogue with Krishna'}
           </Text>
-          <Text style={styles.headerSubtitle}>Canonical Mahabharata Grounding</Text>
+          <Text style={styles.headerSubtitle}>Divine Guidance</Text>
         </View>
         <TouchableOpacity style={styles.headerButton} onPress={handleDeleteConversation}>
           <Trash2 color={darkTheme.textMuted} size={18} />
         </TouchableOpacity>
         <CreditsPill />
-      </View>
+      </LinearGradient>
 
       {error && (
         <View style={styles.errorBanner}>
@@ -267,77 +262,46 @@ export default function ChatScreen() {
           onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: true })}
           ListFooterComponent={
             isStreaming ? (
-              <View style={[styles.messageRow, styles.krishnaRow]}>
-                <View style={styles.krishnaAvatar}>
-                  <Image
-                    source={require('../../../assets/images/krishna-logo.png')}
-                    style={styles.krishnaAvatarImage}
-                    resizeMode="cover"
-                  />
-                </View>
-                <View style={[styles.bubble, styles.krishnaBubble]}>
-                  <Text style={[styles.messageText, styles.krishnaText]}>
-                    {streamingContent ? sanitizeConversationalText(streamingContent) : ''}
-                    <Text style={styles.cursorPulse}> ▍</Text>
-                  </Text>
-                  {streamingCitations.length > 0 && (
-                    <View style={styles.citationsContainer}>
-                      <Text style={styles.citationsHeader}>RETRIEVING CANONICAL SOURCES:</Text>
-                      <View style={styles.citationChipsRow}>
-                        {streamingCitations.map((cit, idx) => (
-                          <View key={idx} style={styles.citationChip}>
-                            <BookOpen color={darkTheme.primary} size={12} />
-                            <Text style={styles.citationChipText}>{cit.sourceReference}</Text>
-                          </View>
-                        ))}
+              <AnimatedMessageRow>
+                <View style={[styles.messageRow, styles.krishnaRow]}>
+                  <View style={styles.krishnaAvatar}>
+                    <KrishnaAvatar size={28} />
+                  </View>
+                  <View style={[styles.bubble, styles.krishnaBubble]}>
+                    {streamingContent ? (
+                      <Text style={[styles.messageText, styles.krishnaText]}>
+                        {sanitizeConversationalText(streamingContent)}
+                      </Text>
+                    ) : (
+                      <KrishnaThinkingIndicator />
+                    )}
+                    {streamingCitations.length > 0 && (
+                      <View style={styles.citationsContainer}>
+                        <Text style={styles.citationsHeader}>RETRIEVING CANONICAL SOURCES:</Text>
+                        <View style={styles.citationChipsRow}>
+                          {streamingCitations.map((cit, idx) => (
+                            <View key={idx} style={styles.citationChip}>
+                              <BookOpen color={darkTheme.primary} size={12} />
+                              <Text style={styles.citationChipText}>{cit.sourceReference}</Text>
+                            </View>
+                          ))}
+                        </View>
                       </View>
-                    </View>
-                  )}
+                    )}
+                  </View>
                 </View>
-              </View>
+              </AnimatedMessageRow>
             ) : null
           }
         />
 
-        {/* Ornate Gold-Trimmed Input Bar */}
-        <View style={styles.inputBarOuter}>
-          <View style={styles.crestAnchor} pointerEvents="none">
-            <OrnateInputCrest />
-          </View>
-          <LinearGradient
-            colors={['rgba(18, 25, 52, 0.94)', 'rgba(11, 16, 33, 0.97)']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.inputBar}
-          >
-            <TextInput
-              style={styles.inputField}
-              placeholder={user?.preferredName ? `Reflect with Krishna, ${user.preferredName}...` : 'Ask Krishna for guidance...'}
-              placeholderTextColor="rgba(203, 213, 225, 0.56)"
-              value={inputMessage}
-              onChangeText={setInputMessage}
-              multiline
-              maxLength={500}
-            />
-            <View style={styles.sendColumn}>
-              {inputMessage.length > 0 && (
-                <Text style={styles.characterCounter}>{inputMessage.length}/500</Text>
-              )}
-              <TouchableOpacity
-                style={styles.sendCircle}
-                onPress={handleSend}
-                disabled={!inputMessage.trim() || isStreaming}
-                accessibilityLabel="Send message"
-              >
-                {isStreaming ? (
-                  <ActivityIndicator size="small" color={darkTheme.primary} />
-                ) : (
-                  <PeacockFluteSendIcon disabled={!inputMessage.trim()} />
-                )}
-              </TouchableOpacity>
-            </View>
-          </LinearGradient>
-        </View>
+        <SanctuaryInputBar
+          value={inputMessage}
+          onChangeText={setInputMessage}
+          onSend={handleSend}
+          isStreaming={isStreaming}
+          placeholder={user?.preferredName ? `Reflect with Krishna, ${user.preferredName}...` : 'Ask Krishna for guidance...'}
+        />
       </KeyboardAvoidingView>
 
       {/* Citation Details Modal */}
@@ -450,9 +414,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 14,
     paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(230, 194, 122, 0.16)',
-    backgroundColor: 'rgba(11, 16, 33, 0.78)',
     gap: 8,
   },
   headerButton: {

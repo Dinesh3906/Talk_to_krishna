@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { buildLanguageMirrorInstruction, detectUserLanguageStyle } from '../language-mirror.js';
+import {
+  buildLanguageMirrorInstruction,
+  containsNonLatinScript,
+  detectUserLanguageStyle,
+  hasRomanizedLanguageMismatch,
+} from '../language-mirror.js';
 import { KrishnaPersonaService } from '../krishna-persona.service.js';
 
 describe('detectUserLanguageStyle & KrishnaPersonaService language mirroring', () => {
@@ -62,5 +67,29 @@ describe('detectUserLanguageStyle & KrishnaPersonaService language mirroring', (
   it('detects native scripts cleanly', () => {
     const style = detectUserLanguageStyle('कृष्ण मुझे बहुत चिंता हो रही है');
     expect(style.kind).toBe('native_script');
+  });
+
+  it('detects casual SMS Hinglish phrases like Kese ho aap and Bas apki kripa se sahi hu', () => {
+    const turn1 = detectUserLanguageStyle('Kese ho aap');
+    expect(turn1.kind).toBe('romanized');
+    if (turn1.kind === 'romanized') {
+      expect(turn1.label).toContain('Hinglish');
+    }
+
+    const turn2 = detectUserLanguageStyle('Bas apki kripa se sahi hu', [
+      { role: 'user', content: 'Kese ho aap' },
+    ]);
+    expect(turn2.kind).toBe('romanized');
+    if (turn2.kind === 'romanized') {
+      expect(turn2.label).toContain('Hinglish');
+    }
+  });
+
+  it('flags Devanagari or pure English leakage inside a Hinglish reply via hasRomanizedLanguageMismatch', () => {
+    const style = detectUserLanguageStyle('Kese ho aap');
+    expect(containsNonLatinScript('Mere dost, आपकी भलाई महत्वपूर्ण है')).toBe(true);
+    expect(hasRomanizedLanguageMismatch('Mere dost, aap kaise ho? आपकी भलाई महत्वपूर्ण है।', style)).toBe(true);
+    expect(hasRomanizedLanguageMismatch('Main bilkul theek hoon! Tumhe dekh kar mann prasanna hua, batao aaj kya baat hai?', style)).toBe(false);
+    expect(hasRomanizedLanguageMismatch('I am doing very well today, how can I help you with your life problems?', style)).toBe(true);
   });
 });

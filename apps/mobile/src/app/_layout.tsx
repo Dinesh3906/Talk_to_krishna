@@ -40,14 +40,14 @@ export default function RootLayout() {
   return (
     <QueryClientProvider client={queryClient}>
       <SafeAreaProvider>
-        <StatusBar style="light" backgroundColor="#0B0F19" />
+        <StatusBar style="light" backgroundColor="#0B1021" />
         <Stack
           screenOptions={{
-            headerStyle: { backgroundColor: '#0B0F19' },
-            headerTintColor: '#D4AF37',
+            headerStyle: { backgroundColor: '#0B1021' },
+            headerTintColor: '#E6C27A',
             headerTitleStyle: { fontWeight: '600', color: '#F8FAFC' },
-            contentStyle: { backgroundColor: '#0B0F19' },
-            animation: 'slide_from_right',
+            contentStyle: { backgroundColor: '#0B1021' },
+            animation: 'fade',
           }}
         >
           <Stack.Screen name="index" options={{ headerShown: false }} />

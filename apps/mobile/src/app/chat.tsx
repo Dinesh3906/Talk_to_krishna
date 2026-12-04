@@ -5,11 +5,9 @@ import {
   StyleSheet,
   SafeAreaView,
   FlatList,
-  TextInput,
   TouchableOpacity,
   KeyboardAvoidingView,
   Platform,
-  ActivityIndicator,
   Modal,
   ScrollView,
   Share,
@@ -30,7 +28,7 @@ import {
   Share2,
   X,
 } from 'lucide-react-native';
-import { Message, Citation } from '@talk-to-krisna/shared';
+import { Citation } from '@talk-to-krisna/shared';
 import { KrishnaAvatar } from '../components/KrishnaAvatar';
 import { sanitizeConversationalText } from '../lib/sanitizer';
 import { useCreditStore } from '../store/credit.store';
@@ -40,53 +38,15 @@ import { SacredCosmicBackground } from '../components/sanctuary/SacredCosmicBack
 import {
   KrishnaPeacockHalo,
   MandalaMenuIcon,
-  OrnateInputCrest,
   OrnatePlusIcon,
-  PeacockFluteSendIcon,
-  StarterLeftIcon,
-  StarterLeftKind,
-  StarterWatermarkIcon,
-  StarterWatermarkKind,
 } from '../components/sanctuary/SacredIcons';
-
-interface StarterPromptConfig {
-  title: string;
-  prompt: string;
-  leftIcon: StarterLeftKind;
-  watermark: StarterWatermarkKind;
-  gradient: [string, string, string];
-}
-
-const STARTER_PROMPTS: StarterPromptConfig[] = [
-  {
-    title: 'The Battlefield of Mind',
-    prompt: "Tell me about Arjuna's dilemma at Kurukshetra and how Krishna guided him.",
-    leftIcon: 'bow',
-    watermark: 'chariot',
-    gradient: ['rgba(58, 38, 28, 0.56)', 'rgba(18, 22, 44, 0.84)', 'rgba(42, 30, 26, 0.62)'],
-  },
-  {
-    title: 'Detachment & Peace',
-    prompt: 'How do I let go of grief, past pain, and attachment to outcomes?',
-    leftIcon: 'dove',
-    watermark: 'lotus',
-    gradient: ['rgba(30, 42, 66, 0.58)', 'rgba(14, 20, 40, 0.86)', 'rgba(26, 36, 58, 0.64)'],
-  },
-  {
-    title: 'Right Action & Duty',
-    prompt: 'How do I know my true Dharma when every choice feels difficult?',
-    leftIcon: 'scales',
-    watermark: 'wheel',
-    gradient: ['rgba(56, 32, 92, 0.54)', 'rgba(16, 20, 44, 0.86)', 'rgba(42, 26, 72, 0.62)'],
-  },
-  {
-    title: 'Mastering the Senses',
-    prompt: 'How can I control anger, restlessness, and mental turbulence?',
-    leftIcon: 'flame',
-    watermark: 'meditate',
-    gradient: ['rgba(68, 42, 24, 0.56)', 'rgba(18, 20, 42, 0.86)', 'rgba(48, 32, 24, 0.62)'],
-  },
-];
+import {
+  AnimatedMessageRow,
+  KrishnaThinkingIndicator,
+  SACRED_STARTER_PROMPTS,
+  SanctuaryInputBar,
+  StarterPromptCard,
+} from '../components/sanctuary/SanctuaryComponents';
 
 export default function DirectChatScreen() {
   const user = useAuthStore((s) => s.user);
@@ -222,7 +182,10 @@ export default function DirectChatScreen() {
       <CreditStoreModal visible={isStoreOpen} onClose={closeStore} />
 
       {/* Ornate Sanctuary Top Navigation */}
-      <View style={styles.topBar}>
+      <LinearGradient
+        colors={['rgba(7, 11, 24, 0.88)', 'rgba(11, 16, 33, 0.42)', 'rgba(11, 16, 33, 0)']}
+        style={styles.topBar}
+      >
         {messages.length > 0 ? (
           <TouchableOpacity
             style={styles.mandalaButton}
@@ -245,7 +208,7 @@ export default function DirectChatScreen() {
 
         <View style={styles.headerTitleContainer}>
           <View style={styles.headerAvatarRing}>
-            <KrishnaAvatar size={26} />
+            <KrishnaAvatar size={28} />
           </View>
           <View>
             <Text style={styles.headerTitle}>Talk to Krishna</Text>
@@ -277,7 +240,7 @@ export default function DirectChatScreen() {
             </TouchableOpacity>
           )}
         </View>
-      </View>
+      </LinearGradient>
 
       {/* Main Conversation Canvas */}
       <KeyboardAvoidingView
@@ -292,8 +255,8 @@ export default function DirectChatScreen() {
             showsVerticalScrollIndicator={false}
           >
             <View style={styles.heroSection}>
-              <KrishnaPeacockHalo size={90}>
-                <KrishnaAvatar size={90} />
+              <KrishnaPeacockHalo size={110}>
+                <KrishnaAvatar size={110} />
               </KrishnaPeacockHalo>
               <Text style={styles.welcomeTitle}>Welcome, O Seeker</Text>
               <Text style={styles.welcomeSubtitle}>
@@ -302,33 +265,13 @@ export default function DirectChatScreen() {
             </View>
 
             <View style={styles.startersGrid}>
-              {STARTER_PROMPTS.map((starter, index) => (
-                <TouchableOpacity
-                  key={index}
-                  style={styles.starterCardOuter}
+              {SACRED_STARTER_PROMPTS.map((starter, index) => (
+                <StarterPromptCard
+                  key={starter.title}
+                  starter={starter}
+                  index={index}
                   onPress={() => handleSendMessage(starter.prompt)}
-                  activeOpacity={0.84}
-                >
-                  <LinearGradient
-                    colors={starter.gradient}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={styles.starterCard}
-                  >
-                    <View style={styles.starterWatermark}>
-                      <StarterWatermarkIcon kind={starter.watermark} />
-                    </View>
-                    <View style={styles.starterLeftIconWrap}>
-                      <StarterLeftIcon kind={starter.leftIcon} />
-                    </View>
-                    <View style={styles.starterTextContainer}>
-                      <Text style={styles.starterTitle}>{starter.title}</Text>
-                      <Text style={styles.starterPrompt} numberOfLines={2}>
-                        {starter.prompt}
-                      </Text>
-                    </View>
-                  </LinearGradient>
-                </TouchableOpacity>
+                />
               ))}
             </View>
           </ScrollView>
@@ -343,77 +286,81 @@ export default function DirectChatScreen() {
             renderItem={({ item }) => {
               const isUser = item.sender === 'user';
               return (
-                <View style={[styles.messageRow, isUser ? styles.userRow : styles.assistantRow]}>
-                  {!isUser && (
-                    <View style={styles.krishnaAvatar}>
-                      <KrishnaAvatar size={26} />
-                    </View>
-                  )}
-
-                  <View style={[styles.bubble, isUser ? styles.userBubble : styles.assistantBubble]}>
-                    <Text style={[styles.messageText, isUser ? styles.userText : styles.assistantText]}>
-                      {isUser ? item.content : sanitizeConversationalText(item.content)}
-                    </Text>
-
-                    {!isUser && item.citations && item.citations.length > 0 && (
-                      <View style={styles.citationsContainer}>
-                        <Text style={styles.citationsLabel}>Sources:</Text>
-                        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                          {item.citations.map((cite: Citation, idx: number) => (
-                            <TouchableOpacity
-                              key={idx}
-                              style={styles.citationBadge}
-                              onPress={() => setSelectedCitation(cite)}
-                              activeOpacity={0.7}
-                            >
-                              <BookOpen size={11} color={darkTheme.primary} />
-                              <Text style={styles.citationText} numberOfLines={1}>
-                                {cite.sourceReference || cite.parva || 'Mahābhārata'}
-                              </Text>
-                            </TouchableOpacity>
-                          ))}
-                        </ScrollView>
-                      </View>
-                    )}
-
+                <AnimatedMessageRow>
+                  <View style={[styles.messageRow, isUser ? styles.userRow : styles.assistantRow]}>
                     {!isUser && (
-                      <View style={styles.bubbleActions}>
-                        <TouchableOpacity
-                          style={styles.actionButton}
-                          onPress={() => handleCopy(item.content)}
-                          activeOpacity={0.7}
-                        >
-                          <Copy size={13} color={darkTheme.textMuted} />
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                          style={styles.actionButton}
-                          onPress={() => handleShare(item.content)}
-                          activeOpacity={0.7}
-                        >
-                          <Share2 size={13} color={darkTheme.textMuted} />
-                        </TouchableOpacity>
+                      <View style={styles.krishnaAvatar}>
+                        <KrishnaAvatar size={28} />
                       </View>
                     )}
+
+                    <View style={[styles.bubble, isUser ? styles.userBubble : styles.assistantBubble]}>
+                      <Text style={[styles.messageText, isUser ? styles.userText : styles.assistantText]}>
+                        {isUser ? item.content : sanitizeConversationalText(item.content)}
+                      </Text>
+
+                      {!isUser && item.citations && item.citations.length > 0 && (
+                        <View style={styles.citationsContainer}>
+                          <Text style={styles.citationsLabel}>Sources:</Text>
+                          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                            {item.citations.map((cite: Citation, idx: number) => (
+                              <TouchableOpacity
+                                key={idx}
+                                style={styles.citationBadge}
+                                onPress={() => setSelectedCitation(cite)}
+                                activeOpacity={0.7}
+                              >
+                                <BookOpen size={11} color={darkTheme.primary} />
+                                <Text style={styles.citationText} numberOfLines={1}>
+                                  {cite.sourceReference || cite.parva || 'Mahābhārata'}
+                                </Text>
+                              </TouchableOpacity>
+                            ))}
+                          </ScrollView>
+                        </View>
+                      )}
+
+                      {!isUser && (
+                        <View style={styles.bubbleActions}>
+                          <TouchableOpacity
+                            style={styles.actionButton}
+                            onPress={() => handleCopy(item.content)}
+                            activeOpacity={0.7}
+                          >
+                            <Copy size={13} color={darkTheme.textMuted} />
+                          </TouchableOpacity>
+                          <TouchableOpacity
+                            style={styles.actionButton}
+                            onPress={() => handleShare(item.content)}
+                            activeOpacity={0.7}
+                          >
+                            <Share2 size={13} color={darkTheme.textMuted} />
+                          </TouchableOpacity>
+                        </View>
+                      )}
+                    </View>
                   </View>
-                </View>
+                </AnimatedMessageRow>
               );
             }}
             ListFooterComponent={
               isStreaming ? (
-                <View style={[styles.messageRow, styles.assistantRow]}>
-                  <View style={styles.krishnaAvatar}>
-                    <KrishnaAvatar size={26} />
-                  </View>
-                  <View style={[styles.bubble, styles.assistantBubble]}>
-                    <Text style={styles.assistantText}>
-                      {streamingContent ? sanitizeConversationalText(streamingContent) : 'Krishna is reflecting...'}
-                    </Text>
-                    <View style={styles.streamingIndicator}>
-                      <ActivityIndicator size="small" color={darkTheme.primary} />
-                      <Text style={styles.streamingText}>Contemplating scripture...</Text>
+                <AnimatedMessageRow>
+                  <View style={[styles.messageRow, styles.assistantRow]}>
+                    <View style={styles.krishnaAvatar}>
+                      <KrishnaAvatar size={28} />
+                    </View>
+                    <View style={[styles.bubble, styles.assistantBubble]}>
+                      {streamingContent ? (
+                        <Text style={styles.assistantText}>
+                          {sanitizeConversationalText(streamingContent)}
+                        </Text>
+                      ) : (
+                        <KrishnaThinkingIndicator />
+                      )}
                     </View>
                   </View>
-                </View>
+                </AnimatedMessageRow>
               ) : null
             }
           />
@@ -425,47 +372,12 @@ export default function DirectChatScreen() {
           </View>
         )}
 
-        {/* Ornate Gold-Trimmed Bottom Input Container */}
-        <View style={styles.inputContainer}>
-          <View style={styles.crestAnchor} pointerEvents="none">
-            <OrnateInputCrest />
-          </View>
-          <LinearGradient
-            colors={['rgba(18, 25, 52, 0.94)', 'rgba(11, 16, 33, 0.97)']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.inputWrapper}
-          >
-            <TextInput
-              style={styles.textInput}
-              placeholder="Ask Krishna for guidance..."
-              placeholderTextColor="rgba(203, 213, 225, 0.56)"
-              value={inputMessage}
-              onChangeText={setInputMessage}
-              multiline
-              maxLength={500}
-              editable={!isStreaming}
-            />
-            <View style={styles.sendColumn}>
-              {inputMessage.length > 0 && (
-                <Text style={styles.characterCounter}>{inputMessage.length}/500</Text>
-              )}
-              <TouchableOpacity
-                style={styles.sendButton}
-                onPress={() => handleSendMessage()}
-                disabled={!inputMessage.trim() || isStreaming}
-                activeOpacity={0.8}
-                accessibilityLabel="Send message"
-              >
-                {isStreaming ? (
-                  <ActivityIndicator size="small" color={darkTheme.primary} />
-                ) : (
-                  <PeacockFluteSendIcon disabled={!inputMessage.trim()} />
-                )}
-              </TouchableOpacity>
-            </View>
-          </LinearGradient>
-        </View>
+        <SanctuaryInputBar
+          value={inputMessage}
+          onChangeText={setInputMessage}
+          onSend={() => handleSendMessage()}
+          isStreaming={isStreaming}
+        />
       </KeyboardAvoidingView>
 
       {/* Citation Detail Modal */}
@@ -509,11 +421,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 14,
-    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 32) + 6 : 10,
+    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 32) + 4 : 8,
     paddingBottom: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(230, 194, 122, 0.16)',
-    backgroundColor: 'rgba(11, 16, 33, 0.72)',
   },
   mandalaButton: {
     alignItems: 'center',
@@ -534,17 +443,17 @@ const styles = StyleSheet.create({
     padding: 1.5,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: 'rgba(230, 194, 122, 0.65)',
-    backgroundColor: 'rgba(230, 194, 122, 0.08)',
+    borderColor: 'rgba(230, 194, 122, 0.72)',
+    backgroundColor: 'rgba(230, 194, 122, 0.1)',
   },
   headerTitle: {
     color: darkTheme.primary,
-    fontSize: 15,
+    fontSize: 15.5,
     fontWeight: '700',
     letterSpacing: 0.2,
   },
   headerSub: {
-    color: 'rgba(226, 232, 240, 0.72)',
+    color: 'rgba(226, 232, 240, 0.75)',
     fontSize: 10.5,
     fontStyle: 'italic',
   },
@@ -558,29 +467,29 @@ const styles = StyleSheet.create({
   },
   welcomeContainer: {
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 18,
+    paddingHorizontal: 15,
+    paddingTop: 2,
+    paddingBottom: 20,
   },
   heroSection: {
     alignItems: 'center',
-    marginBottom: 16,
+    marginBottom: 14,
   },
   welcomeTitle: {
-    color: darkTheme.primary,
+    color: '#F5D692',
     fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
     fontSize: 27,
     fontWeight: '700',
     textAlign: 'center',
-    marginTop: 6,
+    marginTop: 2,
     marginBottom: 6,
     letterSpacing: 0.4,
-    textShadowColor: 'rgba(230, 194, 122, 0.35)',
+    textShadowColor: 'rgba(230, 194, 122, 0.45)',
     textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 10,
+    textShadowRadius: 12,
   },
   welcomeSubtitle: {
-    color: '#E2E8F0',
+    color: 'rgba(236, 240, 248, 0.88)',
     fontSize: 12.5,
     textAlign: 'center',
     lineHeight: 18,
@@ -589,54 +498,6 @@ const styles = StyleSheet.create({
   startersGrid: {
     width: '100%',
     gap: 11,
-  },
-  starterCardOuter: {
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(230, 194, 122, 0.42)',
-    overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.35,
-    shadowRadius: 10,
-    elevation: 4,
-  },
-  starterCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 13,
-    paddingHorizontal: 14,
-    gap: 12,
-    minHeight: 74,
-    position: 'relative',
-  },
-  starterLeftIconWrap: {
-    width: 40,
-    height: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  starterTextContainer: {
-    flex: 1,
-    paddingRight: 40,
-  },
-  starterTitle: {
-    color: '#F8EAD0',
-    fontSize: 14,
-    fontWeight: '700',
-    marginBottom: 3,
-    letterSpacing: 0.2,
-  },
-  starterPrompt: {
-    color: 'rgba(226, 232, 240, 0.85)',
-    fontSize: 12,
-    lineHeight: 16.5,
-  },
-  starterWatermark: {
-    position: 'absolute',
-    right: 10,
-    bottom: 8,
-    opacity: 0.9,
   },
   messagesList: {
     paddingHorizontal: 16,

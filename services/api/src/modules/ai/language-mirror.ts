@@ -13,22 +13,26 @@ interface RomanizedProfile {
 const ROMANIZED_PROFILES: RomanizedProfile[] = [
   {
     label: 'Hinglish (Hindi in English/Latin script)',
-    exampleNote: 'e.g., "Main samajh sakta hoon..." / "Chinta mat karo, apne karm par dhyan do..."',
+    exampleNote: 'e.g., "Main bilkul theek hoon! Tumhe dekh kar mann prasanna hua — batao aaj dil mein kya chal raha hai?"',
     strongMarkers: new Set([
       'mujhe', 'mujhko', 'tumhe', 'tumhara', 'tumhari', 'tumhare', 'aapka', 'aapki', 'aapke',
-      'humein', 'hamara', 'hamari', 'kaise', 'kaisa', 'kaisi', 'kyun', 'kyon', 'kyunki',
-      'nahi', 'nahin', 'raha', 'rahi', 'rahe', 'batao', 'btao', 'sunao', 'karo', 'karna',
-      'chahiye', 'samajh', 'samjhao', 'pareshan', 'udaas', 'chinta', 'bahut', 'bohot',
-      'zindagi', 'bhagwan', 'bhagwaan', 'isliye', 'lekin', 'thoda', 'lagta', 'lagti',
-      'acha', 'achha', 'achchha', 'theek', 'thik', 'haan', 'kuch', 'abhi', 'kabhi',
-      'waqt', 'mushkil', 'madad', 'gussa', 'akela', 'akele', 'khush', 'jeevan', 'pyar', 'pyaar',
+      'apka', 'apki', 'apke', 'humein', 'hamara', 'hamari', 'kaise', 'kese', 'kaisa', 'kesa',
+      'kaisi', 'kesi', 'kyun', 'kyon', 'kyunki', 'nahi', 'nahin', 'nhi', 'nai', 'raha', 'rahi',
+      'rahe', 'batao', 'btao', 'bataiye', 'btaiye', 'sunao', 'karo', 'karna', 'chahiye', 'samajh',
+      'samjhao', 'pareshan', 'pareshani', 'udaas', 'chinta', 'bahut', 'bohot', 'zindagi',
+      'bhagwan', 'bhagwaan', 'isliye', 'isiliye', 'lekin', 'thoda', 'lagta', 'lagti', 'acha',
+      'achha', 'accha', 'achchha', 'theek', 'thik', 'haan', 'han', 'kuch', 'kuchh', 'abhi',
+      'kabhi', 'waqt', 'mushkil', 'madad', 'gussa', 'akela', 'akele', 'khush', 'jeevan',
+      'pyar', 'pyaar', 'kripa', 'krupa', 'badhiya', 'badiya', 'shukriya', 'dhanyawad', 'samasya',
+      'zaroor', 'jarur', 'bilkul', 'kahan', 'kidhar', 'zyada', 'jyada',
     ]),
     supportingMarkers: new Set([
-      'kya', 'kyu', 'hai', 'hain', 'hoon', 'hun', 'ho', 'tha', 'thi', 'the', 'main', 'mein',
-      'mera', 'meri', 'mere', 'tum', 'aap', 'hum', 'mat', 'kar', 'karta', 'karti', 'karte',
+      'kya', 'kyu', 'hai', 'hain', 'hoon', 'hun', 'hu', 'ho', 'tha', 'thi', 'the', 'main', 'mein',
+      'mera', 'meri', 'mere', 'tum', 'aap', 'ap', 'hum', 'mat', 'kar', 'karta', 'karti', 'karte',
       'gaya', 'gayi', 'gaye', 'sab', 'koi', 'yeh', 'ye', 'woh', 'wo', 'aur', 'agar', 'toh',
       'bhi', 'saath', 'baat', 'dukh', 'sukh', 'dar', 'darr', 'mann', 'dil', 'bolo', 'bol',
       'yaar', 'bhai', 'dost', 'sach', 'matlab', 'phir', 'fir', 'pehle', 'baad', 'haanji',
+      'bas', 'sahi', 'mast', 'haal', 'chalo', 'pranam', 'namaste', 'radhe', 'kanha',
     ]),
   },
   {
@@ -36,8 +40,8 @@ const ROMANIZED_PROFILES: RomanizedProfile[] = [
     exampleNote: 'e.g., "Nenu neetho unnanu..." / "Bhayam padaku, nee kartavyam meeda drushti pettu..."',
     strongMarkers: new Set([
       'naaku', 'naku', 'nenu', 'nuvvu', 'neeku', 'niku', 'meeku', 'memu', 'manam',
-      'enduku', 'ekkada', 'eppudu', 'evaru', 'enti', 'undhi', 'unnaru', 'unnanu', 'unnadi',
-      'ledhu', 'kaadu', 'kavali', 'kaavali', 'vaddhu', 'vaddu', 'cheppu', 'cheppandi',
+      'enduku', 'ekkada', 'eppudu', 'evaru', 'enti', 'undhi', 'unnaru', 'unnara', 'unnanu', 'unnadi',
+      'bagunnara', 'bagunna', 'ledhu', 'kaadu', 'kavali', 'kaavali', 'vaddhu', 'vaddu', 'cheppu', 'cheppandi',
       'cheyali', 'cheyyali', 'chestunna', 'chaala', 'chala', 'bagundi', 'baagundi',
       'kashtam', 'bhayam', 'baadha', 'badha', 'santhosham', 'jeevitam', 'jeevitham',
       'alochana', 'poyindi', 'vachindi', 'vastundi', 'ardham', 'ippudu', 'appudu', 'konchem',
@@ -52,7 +56,7 @@ const ROMANIZED_PROFILES: RomanizedProfile[] = [
     exampleNote: 'e.g., "Kavalai padathe..." / "Un kadamaiyil kavanam seluthu..."',
     strongMarkers: new Set([
       'enakku', 'enaku', 'enoda', 'unakku', 'unaku', 'naanga', 'eppadi', 'epdi',
-      'irukku', 'iruku', 'irukken', 'irukanga', 'illai', 'illama', 'venum', 'vendam',
+      'irukku', 'iruku', 'irukken', 'irukanga', 'irukkinga', 'illai', 'illama', 'venum', 'vendam',
       'sollu', 'sollunga', 'pannu', 'pannanum', 'romba', 'konjam', 'kastam', 'kashtam',
       'sandosham', 'vazhkai', 'vaazhkai', 'kadhal', 'theriyala', 'theriyum', 'puriyala', 'puriyuthu',
     ]),
@@ -199,12 +203,12 @@ export function detectUserLanguageStyle(
     };
   }
 
-  // If the current turn is a very short reply (e.g. "ok", "haan", "yes", "why?"),
-  // check the most recent user message for an active Romanized or native-script thread.
+  // If the current turn is short or mixed ("ok", "haan", "bas theek hu", "why?"),
+  // check recent user messages for an active Romanized or native-script thread.
   const currentWords = userMessage.trim().split(/\s+/).filter(Boolean);
-  if (currentWords.length <= 4) {
-    const recentUserTurn = [...history].reverse().find((h) => h.role === 'user');
-    if (recentUserTurn) {
+  if (currentWords.length <= 6) {
+    const recentUserTurns = [...history].reverse().filter((h) => h.role === 'user').slice(0, 4);
+    for (const recentUserTurn of recentUserTurns) {
       for (const script of NON_LATIN_SCRIPTS) {
         if (script.regex.test(recentUserTurn.content)) {
           return { kind: 'native_script', label: script.label };
@@ -224,14 +228,30 @@ export function detectUserLanguageStyle(
   return { kind: 'english' };
 }
 
+export function containsNonLatinScript(text: string): boolean {
+  return NON_LATIN_SCRIPTS.some((script) => script.regex.test(text));
+}
+
+export function hasRomanizedLanguageMismatch(reply: string, style: DetectedLanguageStyle): boolean {
+  if (style.kind !== 'romanized') return false;
+  if (containsNonLatinScript(reply)) return true;
+  // Require at least mild Romanized lexicon presence in longer replies so pure English fails
+  const words = reply.toLowerCase().match(/[a-z]+/g) ?? [];
+  if (words.length >= 8) {
+    return scoreRomanizedText(reply) === null;
+  }
+  return false;
+}
+
 export function buildLanguageMirrorInstruction(style: DetectedLanguageStyle): string {
   if (style.kind === 'romanized') {
     return `LANGUAGE & SCRIPT MIRRORING (HIGHEST PRIORITY - MANDATORY):
 The seeker is writing in ${style.label} (a non-English language typed in English/Latin letters).
-- You MUST reply in natural ${style.label} using ONLY English/Latin letters (${style.exampleNote}).
+- Every single word of your response MUST be written in natural ${style.label} using ONLY English/Latin letters (${style.exampleNote}).
+- STRICT ZERO NON-LATIN SCRIPT RULE: Do NOT output ANY Devanagari (हिंदी), Telugu, Tamil, Kannada, Malayalam, Bengali, Gujarati, or Gurmukhi characters — not even a single phrase or sentence in Devanagari. Keep 100% of the response in readable English/Latin script.
 - DO NOT reply in pure English.
-- DO NOT switch to Devanagari, Telugu, Tamil, Kannada, Malayalam, Bengali, or any non-Latin script — keep the entire reply in readable English/Latin letters matching the seeker's "languagelish" style.
-- Keep your tone warm, calm, and deeply compassionate as Lord Krishna speaking naturally in that exact conversational style, while naturally weaving in Gita/Mahabharata wisdom.`;
+- DO NOT echo or repeat the user's greeting back to them (e.g., never echo "Bas apki kripa se sahi ho") and NEVER use stiff translated clichés like "Aapki bhalai mere liye mahatvapurna hai" or "Main aapki sunne ke liye taiyar hoon".
+- Speak like Lord Krishna conversing warmly face-to-face as a beloved friend (Sakha): natural, soulful, personal, and reassuring.`;
   }
 
   if (style.kind === 'native_script') {
@@ -242,5 +262,5 @@ The seeker is writing in ${style.label}.
 
   return `LANGUAGE & SCRIPT MIRRORING (MANDATORY):
 - Always reply in the EXACT same language and script the seeker uses.
-- If the seeker writes ANY regional/non-English language in English/Latin letters (such as Hinglish, Tenglish, Tanglish, Kanglish, Manglish, Benglish, Marathilish, Gujarlish, Punjablish, etc. — "languagelish"), reply naturally in that SAME language written in English/Latin letters. Never force pure English or switch to native non-Latin scripts when the seeker typed in English letters.`;
+- If the seeker writes ANY regional/non-English language in English/Latin letters (such as Hinglish, Tenglish, Tanglish, Kanglish, Manglish, Benglish, Marathilish, Gujarlish, Punjablish, etc. — "languagelish"), reply naturally in that SAME language written 100% in English/Latin letters. Never switch to native non-Latin scripts or pure English when the seeker typed in English letters.`;
 }

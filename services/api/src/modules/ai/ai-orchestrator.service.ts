@@ -23,7 +23,11 @@ import { ChatMemoryRetriever, HistoricalMemoryResult } from './chat-memory-retri
 import { ResponsePlanner } from './response-planner.js';
 import { AntiRepetitionGuard } from './anti-repetition-guard.js';
 import { EmotionalInterpretation } from './emotional-interpretation.js';
-import { buildLanguageMirrorInstruction, detectUserLanguageStyle } from './language-mirror.js';
+import {
+  buildLanguageMirrorInstruction,
+  detectUserLanguageStyle,
+  hasRomanizedLanguageMismatch,
+} from './language-mirror.js';
 import { SafetyResponseValidator, SafetyResponseAudit } from './safety-response-validator.js';
 import { removeUnverifiedOpeningAddress } from './response-name-guard.js';
 
@@ -560,9 +564,11 @@ export class AIOrchestratorService {
 
     const targetMaxTokens = responsePlan.targetTokens;
 
+    const detectedLanguageStyle = detectUserLanguageStyle(userMessage, history);
     const streamFilter = new StreamTokenFilter();
     const requiresClaimBuffering = corpusDoesNotEstablish ||
       !hasSufficientEvidence ||
+      detectedLanguageStyle.kind === 'romanized' ||
       classification.intentCategory === 'factual_scripture' ||
       classification.isAntiHallucinationProbe ||
       classification.isChallenging ||
@@ -882,6 +888,38 @@ export class AIOrchestratorService {
       generatedContent = safetyAfterFallback.content;
       Object.assign(safetyAudit, safetyAfterFallback.audit);
       emit({ type: 'replace', content: generatedContent });
+    }
+
+    if (detectedLanguageStyle.kind === 'romanized' && hasRomanizedLanguageMismatch(generatedContent, detectedLanguageStyle)) {
+      try {
+        const rewriteResult = await aiProvider.generateCompletion({
+          messages: [
+            {
+              role: 'system',
+              content:
+                `You are Lord Krishna (Sakha). Convert/rewrite the response cleanly so 100% of it is written in natural ${detectedLanguageStyle.label} using ONLY standard English/Latin letters (A-Z, a-z, punctuation). ` +
+                `STRICT RULES: ` +
+                `1) ZERO Devanagari, Telugu, Tamil, Kannada, Malayalam, Bengali, Gujarati, or Gurmukhi characters. ` +
+                `2) Never write in pure English — speak naturally in ${detectedLanguageStyle.label}. ` +
+                `3) Do NOT repeat or echo the user's message back to them, and avoid stiff customer-support phrasing. ` +
+                `4) Preserve Krishna's warm, serene, personal guidance and keep plain text (no markdown).`,
+            },
+            {
+              role: 'user',
+              content: `Seeker's message: "${userMessage}"\nDraft reply to rewrite cleanly in ${detectedLanguageStyle.label} (ONLY Latin letters A-Z): "${generatedContent}"`,
+            },
+          ],
+          temperature: 0.45,
+          maxTokens: targetMaxTokens,
+        });
+        const rewritten = MarkdownSanitizer.sanitize(rewriteResult.content || '').trim();
+        if (rewritten && !hasRomanizedLanguageMismatch(rewritten, detectedLanguageStyle)) {
+          generatedContent = rewritten;
+          emit({ type: 'replace', content: generatedContent });
+        }
+      } catch (langErr) {
+        console.warn('[AIOrchestratorService] Romanized script rewrite failed:', langErr instanceof Error ? langErr.message : String(langErr));
+      }
     }
 
     let citationConstructionMs = 0;

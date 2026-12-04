@@ -1,9 +1,13 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, SafeAreaView, Image } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, SafeAreaView, Platform } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { darkTheme } from '../../theme/colors';
 import { checkBackendHealth } from '../../lib/api-client';
 import { useAuthStore } from '../../store/auth.store';
+import { SacredCosmicBackground } from '../../components/sanctuary/SacredCosmicBackground';
+import { KrishnaPeacockHalo } from '../../components/sanctuary/SacredIcons';
+import { KrishnaAvatar } from '../../components/KrishnaAvatar';
 
 export function ErrorBoundary({ error, retry }: { error: Error; retry: () => void }) {
   return (
@@ -36,6 +40,7 @@ export default function OnboardingScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
+      <SacredCosmicBackground />
       <View style={styles.container}>
         {/* Header */}
         <View style={styles.header}>
@@ -47,12 +52,10 @@ export default function OnboardingScreen() {
 
         {/* Single Welcome Slide */}
         <View style={styles.content}>
-          <View style={styles.heroImageContainer}>
-            <Image
-              source={require('../../../assets/images/krishna-logo.png')}
-              style={styles.heroImage}
-              resizeMode="cover"
-            />
+          <View style={styles.haloSpacer}>
+            <KrishnaPeacockHalo size={118}>
+              <KrishnaAvatar size={118} />
+            </KrishnaPeacockHalo>
           </View>
 
           <View style={styles.accentBadge}>
@@ -68,8 +71,15 @@ export default function OnboardingScreen() {
 
         {/* Action Button */}
         <View style={styles.footer}>
-          <TouchableOpacity style={styles.actionButton} onPress={handleStart} activeOpacity={0.85}>
-            <Text style={styles.actionButtonText}>Get Started</Text>
+          <TouchableOpacity onPress={handleStart} activeOpacity={0.85}>
+            <LinearGradient
+              colors={['#F5D692', '#E6C27A', '#B8863B']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.actionButton}
+            >
+              <Text style={styles.actionButtonText}>Enter the Sanctuary</Text>
+            </LinearGradient>
           </TouchableOpacity>
         </View>
       </View>
@@ -80,7 +90,7 @@ export default function OnboardingScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#0B0F19',
+    backgroundColor: '#0B1021',
   },
   container: {
     flex: 1,
@@ -108,47 +118,32 @@ const styles = StyleSheet.create({
     marginVertical: 'auto',
     alignItems: 'center',
   },
-  heroImageContainer: {
-    width: 140,
-    height: 140,
-    borderRadius: 70,
-    borderWidth: 2,
-    borderColor: darkTheme.primary,
-    overflow: 'hidden',
-    marginBottom: 24,
-    alignSelf: 'center',
-    shadowColor: darkTheme.primary,
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.35,
-    shadowRadius: 16,
-    elevation: 8,
-  },
-  heroImage: {
-    width: '100%',
-    height: '100%',
+  haloSpacer: {
+    marginBottom: 14,
   },
   accentBadge: {
-    backgroundColor: 'rgba(245, 158, 11, 0.12)',
+    backgroundColor: 'rgba(230, 194, 122, 0.14)',
     paddingHorizontal: 14,
     paddingVertical: 6,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: darkTheme.primary,
-    marginBottom: 18,
+    borderColor: 'rgba(230, 194, 122, 0.55)',
+    marginBottom: 16,
   },
   accentBadgeText: {
     color: darkTheme.primary,
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: 11.5,
+    fontWeight: '700',
     textTransform: 'uppercase',
-    letterSpacing: 0.8,
+    letterSpacing: 1,
   },
   title: {
     fontSize: 26,
+    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
     fontWeight: '700',
-    color: '#F8FAFC',
+    color: '#F5D692',
     lineHeight: 34,
-    marginBottom: 16,
+    marginBottom: 14,
     textAlign: 'center',
   },
   description: {
