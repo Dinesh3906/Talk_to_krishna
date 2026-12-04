@@ -44,6 +44,10 @@
     {
       "file": "0011_credit_wallet_and_razorpay.sql",
       "sha256": "547078d6a25e4a7e7b1d17bdc55496fb581a2095efae341b4843607fec613493"
+    },
+    {
+      "file": "0012_guest_device_credits.sql",
+      "sha256": "a7f288c836af129cf4229dd4b82851ac02773cf42de5f28a05d1682bd6f64dda"
     }
   ]
 }

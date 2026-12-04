@@ -1,4 +1,5 @@
 import { Router, Request, Response } from 'express';
+import { z } from 'zod';
 import { authMiddleware } from '../auth/auth.middleware.js';
 import { UpdatePreferencesSchema } from '@talk-to-krisna/shared';
 import { db, pool } from '../../db/index.js';
@@ -7,6 +8,7 @@ import { eq, and } from 'drizzle-orm';
 import { CreditService } from '../credits/credit.service.js';
 
 const router = Router();
+const UuidParamSchema = z.string().uuid();
 
 router.use(authMiddleware);
 
@@ -58,7 +60,7 @@ router.patch('/preferences', async (req: Request, res: Response) => {
     return res.status(400).json({
       error: {
         code: 'VALIDATION_ERROR',
-        message: parseResult.error.errors[0]?.message || 'Invalid input data',
+        message: parseResult.error.issues[0]?.message || 'Invalid input data',
       },
     });
   }
@@ -99,6 +101,9 @@ router.patch('/preferences', async (req: Request, res: Response) => {
 router.delete('/memory/:id', async (req: Request, res: Response) => {
   const userId = req.user!.id;
   const memoryId = req.params.id as string;
+  if (!UuidParamSchema.safeParse(memoryId).success) {
+    return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Invalid memory ID.' } });
+  }
 
   try {
     await db

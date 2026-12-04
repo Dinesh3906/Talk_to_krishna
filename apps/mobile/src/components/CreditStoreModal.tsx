@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Alert } from 'react-native';
+import { useRouter } from 'expo-router';
 import { apiFetch, SanctuaryError } from '../lib/api-client';
 import { useCreditStore } from '../store/credit.store';
 import { useAuthStore } from '../store/auth.store';
@@ -22,12 +23,14 @@ function isUserCancelledError(error: any): boolean {
 }
 
 export function CreditStoreModal({ visible, onClose }: CreditStoreModalProps) {
+  const router = useRouter();
   const balance = useCreditStore((state) => state.balance);
   const setWallet = useCreditStore((state) => state.setWallet);
   const refreshWallet = useCreditStore((state) => state.refreshWallet);
   const transactions = useCreditStore((state) => state.transactions);
   const refreshTransactions = useCreditStore((state) => state.refreshTransactions);
   const user = useAuthStore((state) => state.user);
+  const logout = useAuthStore((state) => state.logout);
   const [showHistory, setShowHistory] = useState(false);
   const [busyProduct, setBusyProduct] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -119,11 +122,20 @@ export function CreditStoreModal({ visible, onClose }: CreditStoreModalProps) {
     onClose();
   };
 
+  const navigateToAuth = (mode: 'signup' | 'login') => {
+    close();
+    logout();
+    router.replace({ pathname: '/(auth)/login', params: { mode } });
+  };
+
   return (
     <CreditStoreSheet
       visible={visible}
       onClose={close}
       balance={balance}
+      isGuest={Boolean(user?.isAnonymous)}
+      onSignUpPress={() => navigateToAuth('signup')}
+      onSignInPress={() => navigateToAuth('login')}
       transactions={transactions}
       showHistory={showHistory}
       onToggleHistory={setShowHistory}

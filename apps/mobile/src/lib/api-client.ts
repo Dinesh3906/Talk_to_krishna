@@ -3,9 +3,11 @@ import { SseJsonDecoder } from './sse-decoder';
 
 let activeBaseUrl: string | null = null;
 
+const IS_DEV = typeof __DEV__ !== 'undefined' && __DEV__;
+
 export function getApiBaseUrl(): string {
-  if (activeBaseUrl) return activeBaseUrl;
-  if (typeof window !== 'undefined' && window.localStorage) {
+  if (IS_DEV && activeBaseUrl) return activeBaseUrl;
+  if (IS_DEV && typeof window !== 'undefined' && window.localStorage) {
     const customUrl = window.localStorage.getItem('TALK_TO_KRISHNA_API_URL');
     if (customUrl) return customUrl.replace(/\/+$/, '');
   }
@@ -13,6 +15,7 @@ export function getApiBaseUrl(): string {
 }
 
 export function setCustomApiUrl(url: string): void {
+  if (!IS_DEV) return;
   const sanitized = url.trim().replace(/\/+$/, '');
   activeBaseUrl = sanitized || null;
   if (typeof window !== 'undefined' && window.localStorage) {
@@ -98,7 +101,9 @@ export type SanctuaryErrorCode =
   | 'AUTH_ERROR'
   | 'SERVER_ERROR'
   | 'EMPTY_RESPONSE'
-  | 'INSUFFICIENT_CREDITS';
+  | 'INSUFFICIENT_CREDITS'
+  | 'GUEST_CREDITS_EXHAUSTED'
+  | 'GUEST_ACCOUNT_LIMIT_REACHED';
 
 export class SanctuaryError extends Error {
   constructor(

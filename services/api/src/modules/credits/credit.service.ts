@@ -41,24 +41,34 @@ export class CreditService {
     try {
       await client.query('BEGIN');
       const wallet = await client.query(
-        'SELECT credits, credit_wallet_initialized_at FROM users WHERE id = $1 FOR UPDATE',
+        'SELECT credits, credit_wallet_initialized_at, is_anonymous, is_verified FROM users WHERE id = $1 FOR UPDATE',
         [userId],
       );
       if (!wallet.rowCount) throw new Error('USER_NOT_FOUND');
       let row = wallet.rows[0];
       if (!row.credit_wallet_initialized_at) {
+        // Anonymous and unverified identities do not receive the promotional grant.
+        // Leave unverified registered wallets uninitialized so OTP verification can
+        // grant the one-time bonus on their first authenticated wallet request.
+        if (!row.is_anonymous && !row.is_verified) {
+          await client.query('COMMIT');
+          return { credits: Number(row.credits) };
+        }
+        const initialCredits = !row.is_anonymous && row.is_verified ? 25 : 0;
         const updated = await client.query(
-          `UPDATE users SET credits = 25, credit_wallet_initialized_at = NOW(), updated_at = NOW()
+          `UPDATE users SET credits = $2, credit_wallet_initialized_at = NOW(), updated_at = NOW()
            WHERE id = $1 RETURNING credits`,
-          [userId],
+          [userId, initialCredits],
         );
         row = updated.rows[0];
-        await client.query(
-          `INSERT INTO credit_transactions (user_id, amount, transaction_type, description, reference_id, balance_after)
-           VALUES ($1, 25, 'WELCOME_BONUS', 'Welcome Bonus', 'welcome', 25)
-           ON CONFLICT (user_id, transaction_type, reference_id) WHERE reference_id IS NOT NULL DO NOTHING`,
-          [userId],
-        );
+        if (initialCredits > 0) {
+          await client.query(
+            `INSERT INTO credit_transactions (user_id, amount, transaction_type, description, reference_id, balance_after)
+             VALUES ($1, $2, 'WELCOME_BONUS', 'Welcome Bonus', 'welcome', $2)
+             ON CONFLICT (user_id, transaction_type, reference_id) WHERE reference_id IS NOT NULL DO NOTHING`,
+            [userId, initialCredits],
+          );
+        }
       }
       await client.query('COMMIT');
       return { credits: Number(row.credits) };
@@ -78,6 +88,88 @@ export class CreditService {
     );
     if (!result.rowCount) throw new Error('USER_NOT_FOUND');
     return { credits: Number(result.rows[0].credits) };
+  }
+
+  static async reserveChatSlot(userId: string): Promise<{ reserved: boolean; remainingCredits: number }> {
+    await this.initWallet(userId);
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const updated = await client.query(
+        'UPDATE users SET credits = credits - 1, updated_at = NOW() WHERE id = $1 AND credits >= 1 RETURNING credits',
+        [userId],
+      );
+      if (!updated.rowCount) {
+        const balance = await client.query('SELECT credits FROM users WHERE id = $1', [userId]);
+        await client.query('ROLLBACK');
+        return { reserved: false, remainingCredits: Number(balance.rows[0]?.credits ?? 0) };
+      }
+      await client.query('COMMIT');
+      return { reserved: true, remainingCredits: Number(updated.rows[0].credits) };
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  static async refundChatReservation(userId: string): Promise<void> {
+    await pool.query(
+      'UPDATE users SET credits = credits + 1, updated_at = NOW() WHERE id = $1',
+      [userId],
+    );
+  }
+
+  static async finalizeChatReservation(userId: string, messageId: string, cost: number): Promise<DebitResult> {
+    const totalCost = Math.max(1, Math.trunc(cost));
+    const additionalCost = totalCost - 1;
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const previous = await client.query(
+        `SELECT balance_after FROM credit_transactions
+         WHERE user_id = $1 AND transaction_type = 'CHAT_DEDUCTION' AND reference_id = $2`,
+        [userId, messageId],
+      );
+      if (previous.rowCount) {
+        await client.query('COMMIT');
+        return { charged: true, remainingCredits: Number(previous.rows[0].balance_after) };
+      }
+
+      let remainingCredits: number;
+      if (additionalCost > 0) {
+        const updated = await client.query(
+          'UPDATE users SET credits = credits - $2, updated_at = NOW() WHERE id = $1 AND credits >= $2 RETURNING credits',
+          [userId, additionalCost],
+        );
+        if (!updated.rowCount) {
+          const refunded = await client.query(
+            'UPDATE users SET credits = credits + 1, updated_at = NOW() WHERE id = $1 RETURNING credits',
+            [userId],
+          );
+          await client.query('COMMIT');
+          return { charged: false, remainingCredits: Number(refunded.rows[0]?.credits ?? 0) };
+        }
+        remainingCredits = Number(updated.rows[0].credits);
+      } else {
+        const balance = await client.query('SELECT credits FROM users WHERE id = $1', [userId]);
+        remainingCredits = Number(balance.rows[0]?.credits ?? 0);
+      }
+
+      await client.query(
+        `INSERT INTO credit_transactions (user_id, amount, transaction_type, description, reference_id, balance_after)
+         VALUES ($1, $2, 'CHAT_DEDUCTION', 'Chat Reply', $3, $4)`,
+        [userId, -totalCost, messageId, remainingCredits],
+      );
+      await client.query('COMMIT');
+      return { charged: true, remainingCredits };
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 
   static async chargeChat(userId: string, messageId: string, cost: number): Promise<DebitResult> {

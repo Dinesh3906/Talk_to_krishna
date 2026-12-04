@@ -13,6 +13,8 @@ import Svg, {
   Stop,
 } from 'react-native-svg';
 
+const peacockFeatherImg = require('../../../assets/images/symbols/peacock-feather.png');
+
 const symbolAssets = {
   bow: require('../../../assets/images/symbols/symbol-bow.png'),
   dove: require('../../../assets/images/symbols/symbol-dove.png'),
@@ -90,10 +92,10 @@ export const KrishnaPeacockHalo: React.FC<{ size?: number; children: React.React
   size = 112,
   children,
 }) => {
-  const haloPad = Math.round(size * 0.58);
+  const haloPad = Math.round(size * 0.72);
   const haloSize = size + haloPad;
   const center = haloSize / 2;
-  const featherRadius = size / 2 + haloPad * 0.27;
+  const featherRadius = size / 2 + haloPad * 0.285;
   const featherScale = size / 112;
 
   const breathe = useRef(new Animated.Value(0)).current;
@@ -152,8 +154,8 @@ export const KrishnaPeacockHalo: React.FC<{ size?: number; children: React.React
     outputRange: ['0deg', '360deg'],
   });
 
-  const fH = 13 * featherScale;
-  const fW = 10.5 * featherScale;
+  const featherW = Math.max(20, Math.round(30 * featherScale));
+  const featherH = Math.max(16, Math.round(featherW * (204 / 256)));
 
   return (
     <Animated.View
@@ -191,42 +193,16 @@ export const KrishnaPeacockHalo: React.FC<{ size?: number; children: React.React
         pointerEvents="none"
         style={[StyleSheet.absoluteFill, { transform: [{ rotate: spinDeg }] }]}
       >
-        <Svg width={haloSize} height={haloSize} viewBox={`0 0 ${haloSize} ${haloSize}`}>
-          {Array.from({ length: 12 }).map((_, i) => {
-            const angle = i * 30;
-            const fy = center - featherRadius;
-            return (
-              <G key={`pf-${i}`} transform={`rotate(${angle} ${center} ${center})`}>
-                <Path
-                  d={`M${center} ${fy - fH} C${center + fW} ${fy - 4 * featherScale}, ${center + fW} ${fy + 9 * featherScale}, ${center} ${fy + 14 * featherScale} C${center - fW} ${fy + 9 * featherScale}, ${center - fW} ${fy - 4 * featherScale}, ${center} ${fy - fH} Z`}
-                  fill="rgba(230, 194, 122, 0.22)"
-                  stroke="#E6C27A"
-                  strokeWidth={0.95 * featherScale}
-                />
-                <Ellipse
-                  cx={center}
-                  cy={fy - featherScale}
-                  rx={4.8 * featherScale}
-                  ry={6.4 * featherScale}
-                  fill="#0F766E"
-                  stroke="#FDE68A"
-                  strokeWidth={0.7 * featherScale}
-                />
-                <Ellipse
-                  cx={center}
-                  cy={fy - 0.5 * featherScale}
-                  rx={2.6 * featherScale}
-                  ry={3.6 * featherScale}
-                  fill="#1E3A8A"
-                />
-                <Circle cx={center} cy={fy - 1.5 * featherScale} r={1.05 * featherScale} fill="#FEF08A" />
-              </G>
-            );
-          })}
+        <Svg
+          width={haloSize}
+          height={haloSize}
+          viewBox={`0 0 ${haloSize} ${haloSize}`}
+          style={StyleSheet.absoluteFill}
+        >
           <Circle
             cx={center}
             cy={center}
-            r={size / 2 + haloPad * 0.175}
+            r={size / 2 + haloPad * 0.145}
             stroke="#FDE68A"
             strokeWidth="0.8"
             strokeOpacity="0.45"
@@ -234,6 +210,30 @@ export const KrishnaPeacockHalo: React.FC<{ size?: number; children: React.React
             fill="none"
           />
         </Svg>
+        {Array.from({ length: 12 }).map((_, i) => {
+          const angleDeg = i * 30;
+          const angleRad = ((angleDeg - 90) * Math.PI) / 180;
+          const left = center + featherRadius * Math.cos(angleRad) - featherW / 2;
+          const top = center + featherRadius * Math.sin(angleRad) - featherH / 2;
+          // Feather image runs diagonally bottom-left -> top-right (~42deg from vertical),
+          // so rotating by (angleDeg - 42deg) aligns the stem inward and the tip radially outward.
+          const imgRotate = `${angleDeg - 42}deg`;
+          return (
+            <Image
+              key={`pf-${i}`}
+              source={peacockFeatherImg}
+              resizeMode="contain"
+              style={{
+                position: 'absolute',
+                left,
+                top,
+                width: featherW,
+                height: featherH,
+                transform: [{ rotate: imgRotate }],
+              }}
+            />
+          );
+        })}
       </Animated.View>
 
       {/* Stationary Double Gold Portrait Frame */}
@@ -396,41 +396,48 @@ export const PeacockFluteSendIcon: React.FC<{ disabled?: boolean; height?: numbe
   height = 40,
 }) => {
   const width = Math.round(height * 1.4);
+  const featherW = Math.round(height * 0.86);
+  const featherH = Math.round(featherW * (204 / 256));
   return (
-    <Svg width={width} height={height} viewBox="0 0 56 40" opacity={disabled ? 0.72 : 1}>
-      <Defs>
-        <SvgLinearGradient id="sendFluteGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-          <Stop offset="0%" stopColor="#B8863B" />
-          <Stop offset="45%" stopColor="#FEF08A" />
-          <Stop offset="100%" stopColor="#E6C27A" />
-        </SvgLinearGradient>
-        <RadialGradient id="sendSparkGlow" cx="50%" cy="50%" r="50%">
-          <Stop offset="0%" stopColor="#5EEAD4" stopOpacity="0.35" />
-          <Stop offset="100%" stopColor="#0B1021" stopOpacity="0" />
-        </RadialGradient>
-      </Defs>
-      <Circle cx="24" cy="20" r="19" fill="url(#sendSparkGlow)" />
-      <G transform="rotate(-16 21 20)">
-        <Path
-          d="M6 20 C11 8, 26 6, 33 19 C28 31, 12 31, 6 20 Z"
-          fill="#0F766E"
-          fillOpacity="0.92"
-          stroke="#5EEAD4"
-          strokeWidth="1"
-        />
-        <Path d="M10 19 C15 11, 24 11, 29 19" stroke="#99F6E4" strokeWidth="0.7" fill="none" strokeOpacity="0.75" />
-        <Ellipse cx="20" cy="19" rx="5.2" ry="6.2" fill="#1D4ED8" stroke="#FDE68A" strokeWidth="1" />
-        <Circle cx="20" cy="19" r="2.5" fill="#0B1021" />
-        <Circle cx="19" cy="17.8" r="0.95" fill="#FEF08A" />
-      </G>
-      <G transform="rotate(-24 34 22)">
-        <Rect x="11" y="21.5" width="34" height="4.4" rx="2.2" fill="url(#sendFluteGrad)" />
-        <Circle cx="22" cy="23.7" r="1.05" fill="#0B1021" />
-        <Circle cx="27.5" cy="23.7" r="1.05" fill="#0B1021" />
-        <Circle cx="33" cy="23.7" r="1.05" fill="#0B1021" />
-        <Path d="M41 17.5 L51 23.7 L41 29.9 L43.8 23.7 Z" fill="#FEF08A" />
-      </G>
-    </Svg>
+    <View style={{ width, height, position: 'relative', opacity: disabled ? 0.72 : 1 }}>
+      <Svg width={width} height={height} viewBox="0 0 56 40" style={StyleSheet.absoluteFill}>
+        <Defs>
+          <RadialGradient id="sendSparkGlow" cx="50%" cy="50%" r="50%">
+            <Stop offset="0%" stopColor="#5EEAD4" stopOpacity="0.35" />
+            <Stop offset="100%" stopColor="#0B1021" stopOpacity="0" />
+          </RadialGradient>
+        </Defs>
+        <Circle cx="24" cy="20" r="19" fill="url(#sendSparkGlow)" />
+      </Svg>
+      <Image
+        source={peacockFeatherImg}
+        resizeMode="contain"
+        style={{
+          position: 'absolute',
+          left: Math.round(width * 0.03),
+          top: Math.round(height * 0.06),
+          width: featherW,
+          height: featherH,
+          transform: [{ rotate: '-10deg' }],
+        }}
+      />
+      <Svg width={width} height={height} viewBox="0 0 56 40" style={StyleSheet.absoluteFill}>
+        <Defs>
+          <SvgLinearGradient id="sendFluteGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+            <Stop offset="0%" stopColor="#B8863B" />
+            <Stop offset="45%" stopColor="#FEF08A" />
+            <Stop offset="100%" stopColor="#E6C27A" />
+          </SvgLinearGradient>
+        </Defs>
+        <G transform="rotate(-24 34 22)">
+          <Rect x="11" y="21.5" width="34" height="4.4" rx="2.2" fill="url(#sendFluteGrad)" />
+          <Circle cx="22" cy="23.7" r="1.05" fill="#0B1021" />
+          <Circle cx="27.5" cy="23.7" r="1.05" fill="#0B1021" />
+          <Circle cx="33" cy="23.7" r="1.05" fill="#0B1021" />
+          <Path d="M41 17.5 L51 23.7 L41 29.9 L43.8 23.7 Z" fill="#FEF08A" />
+        </G>
+      </Svg>
+    </View>
   );
 };
 

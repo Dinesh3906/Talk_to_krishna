@@ -40,18 +40,20 @@ router.post('/chat/send', authMiddleware, async (req: Request, res: Response) =>
   }
   const userId = req.user!.id;
 
+  let reservationActive = false;
   try {
-    const wallet = await CreditService.getWallet(userId);
-    if (wallet.credits < 1) {
+    const reservation = await CreditService.reserveChatSlot(userId);
+    if (!reservation.reserved) {
       return res.status(402).json({
         error: {
           code: 'INSUFFICIENT_CREDITS',
           message: 'You need at least 1 credit to send a chat message.',
           requiredCredits: 1,
-          remainingCredits: wallet.credits,
+          remainingCredits: reservation.remainingCredits,
         },
       });
     }
+    reservationActive = true;
 
     const conversationId = parsed.data.conversationId || parsed.data.conversation_id;
     let activeConversationId = conversationId;
@@ -59,7 +61,11 @@ router.post('/chat/send', authMiddleware, async (req: Request, res: Response) =>
       const owned = await db.query.conversations.findFirst({
         where: (row, { and, eq }) => and(eq(row.id, activeConversationId!), eq(row.userId, userId), eq(row.isDeleted, false)),
       });
-      if (!owned) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Conversation not found.' } });
+      if (!owned) {
+        reservationActive = false;
+        await CreditService.refundChatReservation(userId).catch(() => undefined);
+        return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Conversation not found.' } });
+      }
     } else {
       const [created] = await db.insert(conversations).values({ userId, title: parsed.data.content.slice(0, 35) || 'New Reflection' }).returning();
       activeConversationId = created.id;
@@ -76,7 +82,8 @@ router.post('/chat/send', authMiddleware, async (req: Request, res: Response) =>
       });
       assistantMessageId = result.message.id;
       const cost = Math.max(1, Math.ceil(result.message.content.length / 1000));
-      const debit = await CreditService.chargeChat(userId, result.message.id, cost);
+      const debit = await CreditService.finalizeChatReservation(userId, result.message.id, cost);
+      reservationActive = false;
       if (!debit.charged) {
         await db.delete(messages).where(eq(messages.id, result.message.id));
         return res.status(402).json({
@@ -101,6 +108,10 @@ router.post('/chat/send', authMiddleware, async (req: Request, res: Response) =>
       throw error;
     }
   } catch (error: any) {
+    if (reservationActive) {
+      reservationActive = false;
+      await CreditService.refundChatReservation(userId).catch(() => undefined);
+    }
     if (error?.message === 'USER_NOT_FOUND') {
       return res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Sign in again to continue.' } });
     }

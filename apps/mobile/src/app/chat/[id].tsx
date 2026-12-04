@@ -52,8 +52,11 @@ export default function ChatScreen() {
   const initialPrompt = params.initialPrompt;
 
   const user = useAuthStore((s) => s.user);
+  const balance = useCreditStore((s) => s.balance);
+  const isWalletLoading = useCreditStore((s) => s.isLoading);
   const initializeWallet = useCreditStore((s) => s.initializeWallet);
   const isStoreOpen = useCreditStore((s) => s.isStoreOpen);
+  const openStore = useCreditStore((s) => s.openStore);
   const closeStore = useCreditStore((s) => s.closeStore);
   const {
     activeConversation,
@@ -82,7 +85,7 @@ export default function ChatScreen() {
 
   useEffect(() => {
     void initializeWallet().catch(() => undefined);
-  }, [initializeWallet]);
+  }, [initializeWallet, user?.id]);
 
   useEffect(() => {
     if (initialPrompt && activeConversation && activeConversation.messages.length === 0) {
@@ -139,6 +142,10 @@ export default function ChatScreen() {
 
   const handleSend = () => {
     if (!inputMessage.trim() || isStreaming) return;
+    if (user?.isAnonymous && !isWalletLoading && balance <= 0) {
+      openStore();
+      return;
+    }
     const content = inputMessage.trim();
     setInputMessage('');
     sendMessageStream(conversationId, content, user?.preferredName);

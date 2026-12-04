@@ -24,6 +24,7 @@
       },
       "package": "com.talktokrishna.ai",
       "versionCode": 21,
+      "allowBackup": false,
       "permissions": [
         "INTERNET",
         "VIBRATE"
@@ -42,7 +43,8 @@
           "fonts": []
         }
       ],
-      "@react-native-google-signin/google-signin"
+      "@react-native-google-signin/google-signin",
+      "expo-secure-store"
     ],
     "experiments": {
       "typedRoutes": true

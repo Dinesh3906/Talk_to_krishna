@@ -1,8 +1,23 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as SecureStore from 'expo-secure-store';
+import { Platform } from 'react-native';
 import { User, UserPreferences, AuthSession, UpdatePreferencesDto, OtpPurpose } from '@talk-to-krisna/shared';
 import { apiFetch, setApiAuthToken, setApiAuthTokenGetter } from '../lib/api-client';
+import { getGuestDeviceId } from '../lib/device-id';
+import { useCreditStore } from './credit.store';
+
+const secureAuthStorage = {
+  getItem: async (name: string): Promise<string | null> =>
+    Platform.OS === 'web' ? null : SecureStore.getItemAsync(name),
+  setItem: async (name: string, value: string): Promise<void> => {
+    if (Platform.OS !== 'web') await SecureStore.setItemAsync(name, value);
+  },
+  removeItem: async (name: string): Promise<void> => {
+    if (Platform.OS !== 'web') await SecureStore.deleteItemAsync(name);
+  },
+};
 
 interface AuthState {
   user: User | null;
@@ -24,7 +39,6 @@ interface AuthState {
   resetPassword: (email: string, code: string, newPassword: string) => Promise<{ message: string }>;
   resendOtp: (email: string, purpose?: OtpPurpose) => Promise<{ message: string }>;
   loginWithGoogle: (idToken: string, googleUser?: { id?: string; email?: string; name?: string; givenName?: string }) => Promise<void>;
-  register: (email: string, pass: string, displayName?: string, preferredName?: string) => Promise<void>;
   loginAnonymous: (preferredName?: string) => Promise<void>;
   updatePreferences: (dto: UpdatePreferencesDto) => Promise<void>;
   logout: () => void;
@@ -55,8 +69,12 @@ export const useAuthStore = create<AuthState>()(
             });
           }
         } catch (err: any) {
-          // Never log out automatically on network drops, Render cold starts, 401s, or offline mode.
-          // The authenticated session is persistent on device until the user explicitly taps Log Out.
+          if (err?.details?.code === 'UNAUTHORIZED' || err?.code === 'AUTH_ERROR') {
+            setApiAuthToken(null);
+            set({ user: null, profile: null, token: null, error: null });
+            return;
+          }
+          // Preserve a session through temporary network/provider failures.
           console.warn('[AuthStore] Session background refresh could not reach backend; retaining cached session.', err?.message);
         }
       },
@@ -86,45 +104,15 @@ export const useAuthStore = create<AuthState>()(
     set({ isLoading: true, error: null });
     const normalizedEmail = email.trim().toLowerCase();
     try {
-      let result: { message: string; email: string; isVerified: boolean };
-      try {
-        result = await apiFetch('/auth/signup', {
-          method: 'POST',
-          body: JSON.stringify({
-            email: normalizedEmail,
-            password: pass,
-            displayName,
-            preferredName,
-          }),
-        });
-      } catch (signupErr: any) {
-        // If backend deployment doesn't yet have /auth/signup (returns 404), fall back to /auth/register
-        if (signupErr.message?.includes('404')) {
-          const session: AuthSession = await apiFetch('/auth/register', {
-            method: 'POST',
-            body: JSON.stringify({
-              email: normalizedEmail,
-              password: pass,
-              displayName,
-              preferredName,
-            }),
-          });
-          setApiAuthToken(session.token);
-          set({
-            user: session.user,
-            profile: session.profile || null,
-            token: session.token,
-            isLoading: false,
-            error: null,
-          });
-          return {
-            message: 'Account created successfully!',
-            email: normalizedEmail,
-            isVerified: true,
-          };
-        }
-        throw signupErr;
-      }
+      const result: { message: string; email: string; isVerified: boolean } = await apiFetch('/auth/signup', {
+        method: 'POST',
+        body: JSON.stringify({
+          email: normalizedEmail,
+          password: pass,
+          displayName,
+          preferredName,
+        }),
+      });
       set({ isLoading: false, error: null });
       return result;
     } catch (err: any) {
@@ -205,104 +193,13 @@ export const useAuthStore = create<AuthState>()(
   },
 
   loginWithGoogle: async (
-    idToken: string,
-    googleUser?: { id?: string; email?: string; name?: string; givenName?: string }
+    idToken: string
   ) => {
     set({ isLoading: true, error: null });
     try {
-      try {
-        const session: AuthSession = await apiFetch('/auth/google', {
-          method: 'POST',
-          body: JSON.stringify({ idToken }),
-        });
-        setApiAuthToken(session.token);
-        set({
-          user: session.user,
-          profile: session.profile || null,
-          token: session.token,
-          isLoading: false,
-          error: null,
-        });
-        return;
-      } catch (backendErr: any) {
-        // If backend deployment returns 404, fall back to registering or logging in directly
-        if (backendErr.message?.includes('404')) {
-          let userEmail = googleUser?.email;
-          let userName = googleUser?.name || 'Seeker';
-          let userId = googleUser?.id || '';
-
-          if (!userEmail && idToken) {
-            try {
-              const parts = idToken.split('.');
-              if (parts.length >= 2) {
-                const b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
-                const decoded = typeof atob === 'function' ? atob(b64) : '';
-                if (decoded) {
-                  const parsed = JSON.parse(decoded);
-                  userEmail = parsed.email;
-                  userName = parsed.name || parsed.given_name || userName;
-                  userId = parsed.sub || userId;
-                }
-              }
-            } catch {}
-          }
-
-          if (userEmail) {
-            const fallbackPassword = `G_OAuth_${userId || userEmail}!Secured2026`;
-            try {
-              const loginSession: AuthSession = await apiFetch('/auth/login', {
-                method: 'POST',
-                body: JSON.stringify({
-                  email: userEmail.trim().toLowerCase(),
-                  password: fallbackPassword,
-                }),
-              });
-              setApiAuthToken(loginSession.token);
-              set({
-                user: loginSession.user,
-                profile: loginSession.profile || null,
-                token: loginSession.token,
-                isLoading: false,
-                error: null,
-              });
-              return;
-            } catch {
-              // Register new verified user in Neon DB
-              const regSession: AuthSession = await apiFetch('/auth/register', {
-                method: 'POST',
-                body: JSON.stringify({
-                  email: userEmail.trim().toLowerCase(),
-                  password: fallbackPassword,
-                  displayName: userName,
-                  preferredName: googleUser?.givenName || userName.split(' ')[0],
-                }),
-              });
-              setApiAuthToken(regSession.token);
-              set({
-                user: regSession.user,
-                profile: regSession.profile || null,
-                token: regSession.token,
-                isLoading: false,
-                error: null,
-              });
-              return;
-            }
-          }
-        }
-        throw backendErr;
-      }
-    } catch (err: any) {
-      set({ isLoading: false, error: err.message });
-      throw err;
-    }
-  },
-
-  register: async (email: string, pass: string, displayName?: string, preferredName?: string) => {
-    set({ isLoading: true, error: null });
-    try {
-      const session: AuthSession = await apiFetch('/auth/register', {
+      const session: AuthSession = await apiFetch('/auth/google', {
         method: 'POST',
-        body: JSON.stringify({ email: email.trim().toLowerCase(), password: pass, displayName, preferredName }),
+        body: JSON.stringify({ idToken }),
       });
       setApiAuthToken(session.token);
       set({
@@ -321,9 +218,10 @@ export const useAuthStore = create<AuthState>()(
   loginAnonymous: async (preferredName?: string) => {
     set({ isLoading: true, error: null });
     try {
+      const deviceId = await getGuestDeviceId();
       const session: AuthSession = await apiFetch('/auth/anonymous', {
         method: 'POST',
-        body: JSON.stringify({ preferredName }),
+        body: JSON.stringify({ preferredName, deviceId }),
       });
       setApiAuthToken(session.token);
       set({
@@ -355,18 +253,22 @@ export const useAuthStore = create<AuthState>()(
     }
   },
 
-      logout: () => {
+    logout: () => {
+        // The server revokes all tokens for this account; clear the local secret immediately.
+        void apiFetch('/auth/logout', { method: 'POST' }).catch(() => undefined);
         setApiAuthToken(null);
+        useCreditStore.getState().setWallet(0);
         set({ user: null, profile: null, token: null, error: null });
       },
     }),
     {
       name: 'talk-to-krishna-auth-v1',
-      storage: createJSONStorage(() => AsyncStorage),
+      storage: createJSONStorage(() => secureAuthStorage),
       partialize: (state) => ({
         user: state.user,
         profile: state.profile,
-        token: state.token,
+        // Web tokens stay in memory only; native tokens are stored via Keychain/Keystore.
+        token: Platform.OS === 'web' ? null : state.token,
       }),
       onRehydrateStorage: () => (hydratedState, error) => {
         if (error) {
@@ -374,6 +276,12 @@ export const useAuthStore = create<AuthState>()(
         }
         if (hydratedState?.token) {
           setApiAuthToken(hydratedState.token);
+        }
+        // Remove pre-hardening tokens formerly persisted in AsyncStorage/localStorage.
+        if (Platform.OS === 'web' && typeof window !== 'undefined') {
+          window.localStorage.removeItem('talk-to-krishna-auth-v1');
+        } else {
+          void AsyncStorage.removeItem('talk-to-krishna-auth-v1').catch(() => undefined);
         }
         useAuthStore.setState({ isHydrated: true });
         if (hydratedState?.token) {

@@ -11,8 +11,8 @@ export class BgeEmbeddingProvider implements EmbeddingProvider {
   private static async getExtractor(): Promise<any> {
     if (this.extractor) return this.extractor;
     if (!this.initPromise) {
-      const { pipeline } = await import('@xenova/transformers');
-      this.initPromise = pipeline('feature-extraction', 'Xenova/bge-base-en-v1.5', { quantized: true });
+      const { pipeline } = await import('@huggingface/transformers');
+      this.initPromise = pipeline('feature-extraction', 'Xenova/bge-base-en-v1.5', { dtype: 'q8' });
     }
     this.extractor = await this.initPromise;
     return this.extractor;

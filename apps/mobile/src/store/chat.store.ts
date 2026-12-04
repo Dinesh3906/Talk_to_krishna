@@ -151,6 +151,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
       (err: Error) => {
         if (!isCurrentStream()) return;
         if (err instanceof SanctuaryError && err.code === 'INSUFFICIENT_CREDITS') {
+          const remaining = typeof err.details?.remainingCredits === 'number' ? err.details.remainingCredits : 0;
+          useCreditStore.getState().setWallet(remaining);
           useCreditStore.getState().openStore();
           void useCreditStore.getState().refreshWallet();
         }

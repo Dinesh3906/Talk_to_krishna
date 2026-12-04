@@ -12,7 +12,7 @@ import {
   ActivityIndicator,
   BackHandler,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { ArrowLeft } from 'lucide-react-native';
 import { useAuthStore } from '../../store/auth.store';
@@ -45,6 +45,7 @@ export function ErrorBoundary({ error, retry }: { error: Error; retry: () => voi
 export default function LoginScreen() {
 
   const router = useRouter();
+  const params = useLocalSearchParams<{ mode?: string }>();
   const layout = useSanctuaryLayout();
   const {
     login,
@@ -59,7 +60,12 @@ export default function LoginScreen() {
     error,
   } = useAuthStore();
 
-  const [mode, setMode] = useState<AuthMode>('login');
+  const [mode, setMode] = useState<AuthMode>(params.mode === 'signup' ? 'signup' : 'login');
+  useEffect(() => {
+    if (params.mode === 'signup' || params.mode === 'login') {
+      setMode(params.mode);
+    }
+  }, [params.mode]);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -269,10 +275,10 @@ export default function LoginScreen() {
     }
   };
 
-  const handleGoogleSuccess = async (idToken: string, googleUser?: any) => {
+  const handleGoogleSuccess = async (idToken: string) => {
     setLocalError(null);
     try {
-      await loginWithGoogle(idToken, googleUser);
+      await loginWithGoogle(idToken);
       router.replace('/chat');
     } catch (err: any) {
       setLocalError(err.message || 'Google authentication failed.');
@@ -361,6 +367,28 @@ export default function LoginScreen() {
           {(localError || error) && (
             <View style={styles.errorBox}>
               <Text style={styles.errorText}>{localError || error}</Text>
+              {(localError || error)?.includes('guest') && (
+                <View style={styles.errorActionRow}>
+                  <TouchableOpacity
+                    style={styles.errorActionBtn}
+                    onPress={() => {
+                      setMode('signup');
+                      setLocalError(null);
+                    }}
+                  >
+                    <Text style={styles.errorActionBtnText}>Sign Up</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.errorActionBtn, styles.errorActionBtnSecondary]}
+                    onPress={() => {
+                      setMode('login');
+                      setLocalError(null);
+                    }}
+                  >
+                    <Text style={styles.errorActionBtnText}>Sign In</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
               {(localError || error)?.includes('already exists') && (
                 <View style={styles.errorActionRow}>
                   <TouchableOpacity

@@ -161,7 +161,7 @@ export async function runParallelChildIngestion(numWorkers = 6): Promise<{
 if (!isMainThread) {
   // Worker Thread Execution
   async function runWorkerTask() {
-    const { pipeline } = await import('@xenova/transformers');
+    const { pipeline } = await import('@huggingface/transformers');
     const { pool: workerPool } = await import('../../db/index.js');
 
     const { workerId, chunks } = workerData as {
@@ -170,7 +170,7 @@ if (!isMainThread) {
     };
 
     // Load local BGE model (quantized for high throughput)
-    const extractor = await pipeline('feature-extraction', 'Xenova/bge-base-en-v1.5', { quantized: true });
+    const extractor = await pipeline('feature-extraction', 'Xenova/bge-base-en-v1.5', { dtype: 'q8' });
 
     const BATCH_SIZE = 32;
     let insertedCount = 0;

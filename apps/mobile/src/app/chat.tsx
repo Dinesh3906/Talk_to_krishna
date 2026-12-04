@@ -53,8 +53,11 @@ export default function DirectChatScreen() {
   const insets = useSafeAreaInsets();
   const layout = useSanctuaryLayout();
   const user = useAuthStore((s) => s.user);
+  const balance = useCreditStore((s) => s.balance);
+  const isWalletLoading = useCreditStore((s) => s.isLoading);
   const initializeWallet = useCreditStore((s) => s.initializeWallet);
   const isStoreOpen = useCreditStore((s) => s.isStoreOpen);
+  const openStore = useCreditStore((s) => s.openStore);
   const closeStore = useCreditStore((s) => s.closeStore);
   const {
     activeConversation,
@@ -78,7 +81,7 @@ export default function DirectChatScreen() {
 
   useEffect(() => {
     void initializeWallet().catch(() => undefined);
-  }, [initializeWallet]);
+  }, [initializeWallet, user?.id]);
 
   useEffect(() => {
     fetchConversations();
@@ -138,6 +141,10 @@ export default function DirectChatScreen() {
   const handleSendMessage = async (textToSend?: string) => {
     const text = (textToSend || inputMessage).trim();
     if (!text || isStreaming) return;
+    if (user?.isAnonymous && !isWalletLoading && balance <= 0) {
+      openStore();
+      return;
+    }
 
     setInputMessage('');
 

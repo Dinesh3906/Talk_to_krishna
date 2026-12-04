@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
 import { loadMigrationManifest, validateMigrationIdentities } from '../migration-manifest.js';
 import { runMigrations, inspectMigrationStatus, resolveMigrationTarget, MigrationClient, MigrationPool } from '../migrate.js';
-import { startApiAfterSchemaCheck } from '../../server-startup.js';
+import { assertRuntimeRoleIsRestricted, startApiAfterSchemaCheck } from '../../server-startup.js';
 
 const syntheticTarget = {
   MIGRATION_ENVIRONMENT: 'test',
@@ -124,6 +124,57 @@ describe('safe migration execution', () => {
       'SELECT version FROM public._schema_migrations ORDER BY version',
     ]);
     expect(calls.join(' ')).not.toMatch(/CREATE|ALTER|INSERT|UPDATE|DELETE/i);
+  });
+
+  it('allows only a restricted runtime database role', async () => {
+    await expect(assertRuntimeRoleIsRestricted({
+      async query() {
+        return { rows: [{
+          is_superuser: false,
+          can_create_database: false,
+          can_create_roles: false,
+          can_replicate: false,
+          can_bypass_row_level_security: false,
+          can_create_public_objects: false,
+          owns_public_data_objects: false,
+          has_dangerous_table_privileges: false,
+        }] };
+      },
+    })).resolves.toBeUndefined();
+  });
+
+  it('rejects a runtime database role that can create roles or owns customer tables', async () => {
+    await expect(assertRuntimeRoleIsRestricted({
+      async query() {
+        return { rows: [{
+          is_superuser: false,
+          can_create_database: true,
+          can_create_roles: true,
+          can_replicate: false,
+          can_bypass_row_level_security: false,
+          can_create_public_objects: true,
+          owns_public_data_objects: true,
+          has_dangerous_table_privileges: false,
+        }] };
+      },
+    })).rejects.toThrow(/overprivileged/);
+  });
+
+  it('rejects a runtime database role with replication, row-level security bypass, or data destructive grants', async () => {
+    await expect(assertRuntimeRoleIsRestricted({
+      async query() {
+        return { rows: [{
+          is_superuser: false,
+          can_create_database: false,
+          can_create_roles: false,
+          can_replicate: true,
+          can_bypass_row_level_security: false,
+          can_create_public_objects: false,
+          owns_public_data_objects: false,
+          has_dangerous_table_privileges: true,
+        }] };
+      },
+    })).rejects.toThrow(/overprivileged/);
   });
 
   it('keeps migration execution out of the API entrypoint', () => {

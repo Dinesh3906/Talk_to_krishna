@@ -1,4 +1,5 @@
 import { Router, Request, Response } from 'express';
+import { z } from 'zod';
 import { eq, and, desc, asc } from 'drizzle-orm';
 import { authMiddleware } from '../auth/auth.middleware.js';
 import { db } from '../../db/index.js';
@@ -9,6 +10,7 @@ import { SendMessageSchema, CreateConversationSchema, StreamChunk } from '@talk-
 import { CreditService } from '../credits/credit.service.js';
 
 const router = Router();
+const UuidParamSchema = z.string().uuid();
 
 router.use(authMiddleware);
 
@@ -105,6 +107,9 @@ router.post('/', async (req: Request, res: Response) => {
 router.get('/:id', async (req: Request, res: Response) => {
   const userId = req.user!.id;
   const conversationId = req.params.id as string;
+  if (!UuidParamSchema.safeParse(conversationId).success) {
+    return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Invalid conversation ID.' } });
+  }
 
   try {
     const conv = await db.query.conversations.findFirst({
@@ -187,6 +192,9 @@ router.get('/:id', async (req: Request, res: Response) => {
 router.delete('/:id', async (req: Request, res: Response) => {
   const userId = req.user!.id;
   const conversationId = req.params.id as string;
+  if (!UuidParamSchema.safeParse(conversationId).success) {
+    return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Invalid conversation ID.' } });
+  }
 
   try {
     await db
@@ -207,6 +215,9 @@ router.delete('/:id/messages/:messageId', async (req: Request, res: Response) =>
   const userId = req.user!.id;
   const conversationId = req.params.id as string;
   const messageId = req.params.messageId as string;
+  if (!UuidParamSchema.safeParse(conversationId).success || !UuidParamSchema.safeParse(messageId).success) {
+    return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Invalid resource ID.' } });
+  }
 
   try {
     const conv = await db.query.conversations.findFirst({
@@ -239,13 +250,16 @@ router.delete('/:id/messages/:messageId', async (req: Request, res: Response) =>
 router.post('/:id/messages', async (req: Request, res: Response) => {
   const userId = req.user!.id;
   const conversationId = req.params.id as string;
+  if (!UuidParamSchema.safeParse(conversationId).success) {
+    return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Invalid conversation ID.' } });
+  }
 
   const parseResult = SendMessageSchema.safeParse(req.body);
   if (!parseResult.success) {
     return res.status(400).json({
       error: {
         code: 'VALIDATION_ERROR',
-        message: parseResult.error.errors[0]?.message || 'Invalid message content',
+        message: parseResult.error.issues[0]?.message || 'Invalid message content',
       },
     });
   }
@@ -267,47 +281,54 @@ router.post('/:id/messages', async (req: Request, res: Response) => {
     });
   }
 
-  const wallet = await CreditService.getWallet(userId);
-  if (wallet.credits < 1) {
+  const reservation = await CreditService.reserveChatSlot(userId);
+  if (!reservation.reserved) {
     return res.status(402).json({ error: {
       code: 'INSUFFICIENT_CREDITS',
       message: 'You need at least 1 credit to send a chat message.',
       requiredCredits: 1,
-      remainingCredits: wallet.credits,
+      remainingCredits: reservation.remainingCredits,
     } });
   }
+  let reservationActive = true;
 
   const requestedFault = testFaultFromRequest(req, ['db_timeout', 'provider_timeout']);
-  if (requestedFault.error) return res.status(403).json({ error: { code: requestedFault.error, message: 'Test fault injection is unavailable.' } });
-
-  // 1. Save user message in PostgreSQL
-  await db.insert(messages).values({
-    conversationId,
-    sender: 'user',
-    content,
-  });
-
-  // 2. Configure SSE Headers (including reverse proxy buffer prevention)
-  res.setHeader('Content-Type', 'text/event-stream');
-  res.setHeader('Cache-Control', 'no-cache, no-transform');
-  res.setHeader('Connection', 'keep-alive');
-  res.setHeader('X-Accel-Buffering', 'no');
-  res.flushHeaders?.();
+  if (requestedFault.error) {
+    reservationActive = false;
+    await CreditService.refundChatReservation(userId).catch(() => undefined);
+    return res.status(403).json({ error: { code: requestedFault.error, message: 'Test fault injection is unavailable.' } });
+  }
 
   let eventSequence = 0;
   const pendingChunks: StreamChunk[] = [];
   let clientDisconnected = false;
   let persistedAssistantId: string | undefined;
-  res.on('close', () => {
-    if (!res.writableEnded) clientDisconnected = true;
-  });
-  const sendEvent = (chunk: StreamChunk) => {
-    if (res.destroyed) return;
-    res.write(`data: ${JSON.stringify({ ...chunk, eventId: `${conversationId}:${++eventSequence}` })}\n\n`);
-    (res as any).flush?.();
-  };
+  let sendEvent: (chunk: StreamChunk) => void = () => undefined;
 
   try {
+    // 1. Save user message in PostgreSQL
+    await db.insert(messages).values({
+      conversationId,
+      sender: 'user',
+      content,
+    });
+
+    // 2. Configure SSE Headers (including reverse proxy buffer prevention)
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.flushHeaders?.();
+
+    res.on('close', () => {
+      if (!res.writableEnded) clientDisconnected = true;
+    });
+    sendEvent = (chunk: StreamChunk) => {
+      if (res.destroyed) return;
+      res.write(`data: ${JSON.stringify({ ...chunk, eventId: `${conversationId}:${++eventSequence}` })}\n\n`);
+      (res as any).flush?.();
+    };
+
     const result = await AIOrchestratorService.execute({
       userId,
       conversationId,
@@ -322,9 +343,14 @@ router.post('/:id/messages', async (req: Request, res: Response) => {
     const cost = Math.max(1, Math.ceil(result.message.content.length / 1000));
     if (clientDisconnected || res.destroyed) {
       await db.delete(messages).where(eq(messages.id, result.message.id));
+      if (reservationActive) {
+        reservationActive = false;
+        await CreditService.refundChatReservation(userId).catch(() => undefined);
+      }
       return;
     }
-    const debit = await CreditService.chargeChat(userId, result.message.id, cost);
+    const debit = await CreditService.finalizeChatReservation(userId, result.message.id, cost);
+    reservationActive = false;
     if (!debit.charged) {
       await db.delete(messages).where(eq(messages.id, result.message.id));
       sendEvent({
@@ -357,9 +383,18 @@ router.post('/:id/messages', async (req: Request, res: Response) => {
     }
     res.end();
   } catch (err: any) {
+    if (reservationActive) {
+      reservationActive = false;
+      await CreditService.refundChatReservation(userId).catch(() => undefined);
+    }
     persistedAssistantId = persistedAssistantId || pendingChunks.find((chunk) => chunk.type === 'complete')?.message?.id;
     if (persistedAssistantId) await db.delete(messages).where(eq(messages.id, persistedAssistantId)).catch(() => undefined);
     // Fail cleanly with 503 / error event if AI provider unavailable
+    if (!res.headersSent) {
+      return res.status(503).json({
+        error: { code: 'SERVICE_UNAVAILABLE', message: 'The response could not be completed at this moment. Please try again.' },
+      });
+    }
     if (!clientDisconnected && !res.destroyed) {
       sendEvent({
         type: 'error',

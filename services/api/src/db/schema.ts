@@ -43,6 +43,15 @@ export const users = pgTable('users', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+// Guest Device Quota Table (enforces one guest account and 10 trial credits per device)
+export const guestDevices = pgTable('guest_devices', {
+  deviceIdHash: varchar('device_id_hash', { length: 64 }).primaryKey(),
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }).unique(),
+  creditsGranted: integer('credits_granted').notNull().default(10),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
 // OTP Verifications Table
 export const otpVerifications = pgTable('otp_verifications', {
   id: uuid('id').defaultRandom().primaryKey(),

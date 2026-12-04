@@ -39,8 +39,8 @@ router.post('/signup', async (req: Request, res: Response) => {
     return res.status(400).json({
       error: {
         code: 'VALIDATION_ERROR',
-        message: parseResult.error.errors[0]?.message || 'Invalid input data',
-        details: parseResult.error.errors,
+        message: parseResult.error.issues[0]?.message || 'Invalid input data',
+        details: parseResult.error.issues,
       },
     });
   }
@@ -71,8 +71,8 @@ router.post('/verify-otp', async (req: Request, res: Response) => {
     return res.status(400).json({
       error: {
         code: 'VALIDATION_ERROR',
-        message: parseResult.error.errors[0]?.message || 'Invalid verification request',
-        details: parseResult.error.errors,
+        message: parseResult.error.issues[0]?.message || 'Invalid verification request',
+        details: parseResult.error.issues,
       },
     });
   }
@@ -97,7 +97,7 @@ router.post('/login', async (req: Request, res: Response) => {
     return res.status(400).json({
       error: {
         code: 'VALIDATION_ERROR',
-        message: parseResult.error.errors[0]?.message || 'Invalid email or password',
+        message: parseResult.error.issues[0]?.message || 'Invalid email or password',
       },
     });
   }
@@ -128,7 +128,7 @@ router.post('/forgot-password', async (req: Request, res: Response) => {
     return res.status(400).json({
       error: {
         code: 'VALIDATION_ERROR',
-        message: parseResult.error.errors[0]?.message || 'Invalid email address',
+        message: parseResult.error.issues[0]?.message || 'Invalid email address',
       },
     });
   }
@@ -159,8 +159,8 @@ router.post('/reset-password', async (req: Request, res: Response) => {
     return res.status(400).json({
       error: {
         code: 'VALIDATION_ERROR',
-        message: parseResult.error.errors[0]?.message || 'Invalid password reset request',
-        details: parseResult.error.errors,
+        message: parseResult.error.issues[0]?.message || 'Invalid password reset request',
+        details: parseResult.error.issues,
       },
     });
   }
@@ -185,7 +185,7 @@ router.post('/resend-otp', async (req: Request, res: Response) => {
     return res.status(400).json({
       error: {
         code: 'VALIDATION_ERROR',
-        message: parseResult.error.errors[0]?.message || 'Invalid resend request',
+        message: parseResult.error.issues[0]?.message || 'Invalid resend request',
       },
     });
   }
@@ -216,8 +216,8 @@ router.post('/google', async (req: Request, res: Response) => {
     return res.status(400).json({
       error: {
         code: 'VALIDATION_ERROR',
-        message: parseResult.error.errors[0]?.message || 'Invalid Google ID token',
-        details: parseResult.error.errors,
+        message: parseResult.error.issues[0]?.message || 'Invalid Google ID token',
+        details: parseResult.error.issues,
       },
     });
   }
@@ -235,20 +235,55 @@ router.post('/google', async (req: Request, res: Response) => {
   }
 });
 
-// 8. Create Real Anonymous Account
+// 8. Create or Resume Device-Bound Guest Account (max 1 guest account & 10 credits per device)
 router.post('/anonymous', async (req: Request, res: Response) => {
   const parseResult = AnonymousAuthSchema.safeParse(req.body);
-  const data = parseResult.success ? parseResult.data : undefined;
+  if (!parseResult.success) {
+    return res.status(400).json({
+      error: {
+        code: 'VALIDATION_ERROR',
+        message: parseResult.error.issues[0]?.message || 'Invalid guest sign-in request.',
+      },
+    });
+  }
 
   try {
-    const session = await AuthService.createAnonymousSession(data);
-    return res.status(201).json({ data: session });
+    const session = await AuthService.createAnonymousSession(parseResult.data);
+    return res.status(200).json({ data: session });
   } catch (err: any) {
+    if (err?.message === 'GUEST_CREDITS_EXHAUSTED') {
+      return res.status(403).json({
+        error: {
+          code: 'GUEST_CREDITS_EXHAUSTED',
+          message: 'Your 10 free guest credits on this device are over. Please Sign Up or Sign In to continue.',
+        },
+      });
+    }
+    if (err?.message === 'GUEST_ACCOUNT_LIMIT_REACHED') {
+      return res.status(403).json({
+        error: {
+          code: 'GUEST_ACCOUNT_LIMIT_REACHED',
+          message: 'This device has already used its 1 guest account. Please Sign Up or Sign In to continue.',
+        },
+      });
+    }
     return res.status(500).json({
       error: {
         code: 'ANONYMOUS_AUTH_FAILED',
-        message: 'Could not create an anonymous session. Please try again.',
+        message: 'Could not start a guest session. Please try again.',
       },
+    });
+  }
+});
+
+// Signing out revokes the user's current and previously issued bearer tokens.
+router.post('/logout', authMiddleware, async (req: Request, res: Response) => {
+  try {
+    await AuthService.revokeAllSessions(req.user!.id);
+    return res.status(200).json({ success: true });
+  } catch {
+    return res.status(503).json({
+      error: { code: 'LOGOUT_FAILED', message: 'Could not revoke this session. Please try again.' },
     });
   }
 });
@@ -260,7 +295,7 @@ router.post('/register', async (req: Request, res: Response) => {
     return res.status(400).json({
       error: {
         code: 'VALIDATION_ERROR',
-        message: parseResult.error.errors[0]?.message || 'Invalid input data',
+        message: parseResult.error.issues[0]?.message || 'Invalid input data',
       },
     });
   }

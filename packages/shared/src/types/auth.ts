@@ -31,7 +31,8 @@ export const LoginSchema = z.object({
 export type LoginDto = z.infer<typeof LoginSchema>;
 
 export const AnonymousAuthSchema = z.object({
-  preferredName: z.string().min(1).max(50).optional(),
+  preferredName: z.string().trim().min(1).max(50).optional(),
+  deviceId: z.string().trim().min(8, 'Device identifier is required for guest access.').max(128),
 });
 
 export type AnonymousAuthDto = z.infer<typeof AnonymousAuthSchema>;
@@ -83,7 +84,7 @@ export interface AuthTokenPayload {
   sub: string;
   email?: string;
   isAnonymous: boolean;
-  tokenVersion?: number;
+  tokenVersion: number;
   iat?: number;
   exp?: number;
 }

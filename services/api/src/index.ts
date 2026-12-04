@@ -17,6 +17,7 @@ import { isCorsOriginAllowed, parseAllowedOrigins, safeErrorLogMetadata, safeErr
 dotenv.config();
 
 const app = express();
+app.set('trust proxy', 1);
 const PORT = process.env.PORT || 4000;
 const HOST = process.env.API_HOST || '0.0.0.0';
 const allowedOrigins = parseAllowedOrigins(process.env.CORS_ALLOWED_ORIGINS);
@@ -69,6 +70,45 @@ const authLimiter = rateLimit({
   },
 });
 
+const anonymousAuthLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: {
+      code: 'AUTH_RATE_LIMIT_EXCEEDED',
+      message: 'Too many anonymous session requests. Please sign in or try again later.',
+    },
+  },
+});
+
+const billingLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: {
+      code: 'BILLING_RATE_LIMIT_EXCEEDED',
+      message: 'Too many payment requests. Please try again shortly.',
+    },
+  },
+});
+
+const aiCostLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: {
+      code: 'AI_RATE_LIMIT_EXCEEDED',
+      message: 'Too many requests in a short time. Please pause briefly and try again.',
+    },
+  },
+});
+
 // Request ID tracking middleware
 app.use((req: Request, res: Response, next: NextFunction) => {
   const reqId = sanitizeRequestId(req.headers['x-request-id'], uuidv4());
@@ -94,14 +134,20 @@ app.get('/health', (_req: Request, res: Response) => {
 app.get('/api/v1/health', async (_req: Request, res: Response) => {
   try {
     const dbCheck = await pool.query('SELECT 1 as healthy');
-    return res.status(200).json({
+    const baseHealth = {
       status: 'healthy',
       database: dbCheck.rows.length > 0 ? 'connected' : 'unhealthy',
+      timestamp: new Date().toISOString(),
+    };
+    if (process.env.NODE_ENV === 'production') {
+      return res.status(200).json(baseHealth);
+    }
+    return res.status(200).json({
+      ...baseHealth,
       emailProvider: process.env.EMAIL_PROVIDER || 'not_explicitly_set',
       hasBrevoConfig: Boolean(process.env.BREVO_API_KEY && process.env.BREVO_API_KEY.trim().length > 5),
       hasSmtpConfig: Boolean(process.env.SMTP_USER || process.env.GMAIL_USER),
       hasResendConfig: Boolean(process.env.RESEND_API_KEY && process.env.RESEND_API_KEY !== 're_123'),
-      timestamp: new Date().toISOString(),
       version: '1.2.0-sanctuary-hinglish',
     });
   } catch (err: any) {
@@ -114,10 +160,16 @@ app.get('/api/v1/health', async (_req: Request, res: Response) => {
 });
 
 // API Routes
+app.use('/api/v1/auth/anonymous', anonymousAuthLimiter);
 app.use('/api/v1/auth', authLimiter, authRouter);
 app.use('/api/v1/user', userRouter);
+app.use('/api/v1/conversations/retrieve', aiCostLimiter);
+app.use('/api/v1/conversations/:id/messages', aiCostLimiter);
 app.use('/api/v1/conversations', chatRouter);
 app.use('/api/v1/sources', sourcesRouter);
+app.use('/api/v1/billing/razorpay/create-order', billingLimiter);
+app.use('/api/v1/billing/razorpay/verify-payment', billingLimiter);
+app.use('/api/v1/chat/send', aiCostLimiter);
 app.use('/api/v1', monetizationRouter);
 
 // Safe global error handler (never leaks stack traces to end users)

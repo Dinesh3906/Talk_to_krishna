@@ -23,6 +23,9 @@ interface CreditStoreSheetProps {
   visible: boolean;
   onClose: () => void;
   balance: number;
+  isGuest?: boolean;
+  onSignUpPress?: () => void;
+  onSignInPress?: () => void;
   transactions: CreditTransaction[];
   showHistory: boolean;
   onToggleHistory: (next: boolean) => void;
@@ -43,6 +46,9 @@ export const CreditStoreSheet: React.FC<CreditStoreSheetProps> = ({
   visible,
   onClose,
   balance,
+  isGuest = false,
+  onSignUpPress,
+  onSignInPress,
   transactions,
   showHistory,
   onToggleHistory,
@@ -53,6 +59,7 @@ export const CreditStoreSheet: React.FC<CreditStoreSheetProps> = ({
 }) => {
   const insets = useSafeAreaInsets();
   const layout = useSanctuaryLayout();
+  const guestExhausted = isGuest && balance <= 0;
 
   const bottomPad = Math.max(insets.bottom, layout.isTablet ? 22 : 18);
   const sheetPadH = layout.isCompact ? 14 : layout.isTablet ? 24 : 18;
@@ -108,7 +115,7 @@ export const CreditStoreSheet: React.FC<CreditStoreSheetProps> = ({
 
             <View style={styles.headerTitleWrap}>
               <Text style={[styles.title, layout.isTablet && { fontSize: 21 }]}>
-                {showHistory ? 'Transaction History' : 'Credits'}
+                {showHistory ? 'Transaction History' : guestExhausted ? 'Guest Credits Over' : 'Credits'}
               </Text>
               <View style={styles.balancePill}>
                 <GoldSealDot size={11} />
@@ -189,28 +196,66 @@ export const CreditStoreSheet: React.FC<CreditStoreSheetProps> = ({
               contentContainerStyle={[styles.content, { paddingHorizontal: sheetPadH }]}
               showsVerticalScrollIndicator={false}
             >
-              {/* Clean Editorial Rate Notice */}
-              <View style={styles.rateCard}>
-                <Text style={styles.rateText}>
-                  <Text style={styles.rateHighlight}>1 credit = 1,000 characters</Text>
-                  {'   •   '}No expiry
-                </Text>
-              </View>
-
-              {statusMessage && (
-                <View style={styles.successBanner}>
-                  <Text style={styles.successBannerText}>{statusMessage}</Text>
+              {isGuest && (
+                <View style={[styles.guestCard, guestExhausted && styles.guestCardExhausted]}>
+                  <Text style={styles.guestCardTitle}>
+                    {guestExhausted ? 'Your 10 Free Guest Credits Are Over' : 'Guest Trial • 10 Credits Per Device'}
+                  </Text>
+                  <Text style={styles.guestCardText}>
+                    {guestExhausted
+                      ? 'Guest mode allows 10 free credits once per device. Please Sign Up or Sign In to receive 25 welcome credits and continue talking with Krishna.'
+                      : 'Guest accounts receive 10 credits once per device and do not refill. Sign Up or Sign In to save your chats and unlock full access.'}
+                  </Text>
+                  <View style={styles.guestActionsRow}>
+                    <TouchableOpacity
+                      style={styles.guestPrimaryBtnWrap}
+                      onPress={onSignUpPress}
+                      activeOpacity={0.85}
+                    >
+                      <LinearGradient
+                        colors={['#F6DC94', '#E6C27A', '#C49240']}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 1 }}
+                        style={styles.guestPrimaryBtn}
+                      >
+                        <Text style={styles.guestPrimaryBtnText}>Sign Up</Text>
+                      </LinearGradient>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.guestSecondaryBtn}
+                      onPress={onSignInPress}
+                      activeOpacity={0.82}
+                    >
+                      <Text style={styles.guestSecondaryBtnText}>Sign In</Text>
+                    </TouchableOpacity>
+                  </View>
                 </View>
               )}
 
-              {errorMessage && (
-                <View style={styles.errorBanner}>
-                  <Text style={styles.errorBannerText}>{errorMessage}</Text>
-                </View>
-              )}
+              {!guestExhausted && (
+                <>
+                  {/* Clean Editorial Rate Notice */}
+                  <View style={styles.rateCard}>
+                    <Text style={styles.rateText}>
+                      <Text style={styles.rateHighlight}>1 credit = 1,000 characters</Text>
+                      {'   •   '}No expiry
+                    </Text>
+                  </View>
 
-              {/* Tiered Pack Cards with Clean Typographic Credit Tiles */}
-              <View style={styles.packsList}>
+                  {statusMessage && (
+                    <View style={styles.successBanner}>
+                      <Text style={styles.successBannerText}>{statusMessage}</Text>
+                    </View>
+                  )}
+
+                  {errorMessage && (
+                    <View style={styles.errorBanner}>
+                      <Text style={styles.errorBannerText}>{errorMessage}</Text>
+                    </View>
+                  )}
+
+                  {/* Tiered Pack Cards with Clean Typographic Credit Tiles */}
+                  <View style={styles.packsList}>
                 {CREDIT_STORE_PACKS.map((pack: CreditStorePack) => {
                   const isPopular = pack.badge === 'MOST POPULAR';
                   const isBestValue = pack.badge === 'BEST VALUE';
@@ -322,26 +367,28 @@ export const CreditStoreSheet: React.FC<CreditStoreSheetProps> = ({
                     </TouchableOpacity>
                   );
                 })}
-              </View>
+                  </View>
 
-              {/* Trust & History Footer */}
-              <View style={styles.footerWrap}>
-                <View style={styles.secureRow}>
-                  <ShieldCheck size={14} color="rgba(148, 163, 184, 0.85)" />
-                  <Text style={styles.helperText}>
-                    Secured by Razorpay • UPI, Cards & Netbanking
-                  </Text>
-                </View>
+                  {/* Trust & History Footer */}
+                  <View style={styles.footerWrap}>
+                    <View style={styles.secureRow}>
+                      <ShieldCheck size={14} color="rgba(148, 163, 184, 0.85)" />
+                      <Text style={styles.helperText}>
+                        Secured by Razorpay • UPI, Cards & Netbanking
+                      </Text>
+                    </View>
 
-                <TouchableOpacity
-                  style={styles.historyButton}
-                  onPress={() => onToggleHistory(true)}
-                  activeOpacity={0.78}
-                >
-                  <Clock3 size={14} color="#E6C27A" />
-                  <Text style={styles.historyButtonText}>View Transaction History</Text>
-                </TouchableOpacity>
-              </View>
+                    <TouchableOpacity
+                      style={styles.historyButton}
+                      onPress={() => onToggleHistory(true)}
+                      activeOpacity={0.78}
+                    >
+                      <Clock3 size={14} color="#E6C27A" />
+                      <Text style={styles.historyButtonText}>View Transaction History</Text>
+                    </TouchableOpacity>
+                  </View>
+                </>
+              )}
             </ScrollView>
           )}
         </LinearGradient>
@@ -457,6 +504,65 @@ const styles = StyleSheet.create({
   },
   rateHighlight: {
     color: '#F5E6C4',
+    fontWeight: '700',
+  },
+  guestCard: {
+    padding: 15,
+    borderRadius: 14,
+    backgroundColor: 'rgba(20, 28, 56, 0.92)',
+    borderWidth: 1,
+    borderColor: 'rgba(230, 194, 122, 0.42)',
+    gap: 10,
+  },
+  guestCardExhausted: {
+    backgroundColor: 'rgba(38, 28, 22, 0.9)',
+    borderColor: 'rgba(246, 217, 146, 0.72)',
+  },
+  guestCardTitle: {
+    color: '#F8E2AF',
+    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
+    fontSize: 16,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  guestCardText: {
+    color: 'rgba(226, 232, 240, 0.86)',
+    fontSize: 12.5,
+    lineHeight: 18.5,
+    textAlign: 'center',
+  },
+  guestActionsRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 2,
+  },
+  guestPrimaryBtnWrap: {
+    flex: 1,
+  },
+  guestPrimaryBtn: {
+    height: 42,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  guestPrimaryBtnText: {
+    color: '#0B0F19',
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  guestSecondaryBtn: {
+    flex: 1,
+    height: 42,
+    borderRadius: 11,
+    borderWidth: 1,
+    borderColor: 'rgba(230, 194, 122, 0.52)',
+    backgroundColor: 'rgba(230, 194, 122, 0.08)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  guestSecondaryBtnText: {
+    color: '#F5E6C4',
+    fontSize: 14,
     fontWeight: '700',
   },
   successBanner: {
