@@ -33,12 +33,12 @@ interface LanguageContent {
 
 const MESSAGES: LanguageContent[] = [
   {
-    id: 'hindi',
-    label: 'हिन्दी',
-    nativeTitle: 'पवित्र दान पेटी • हिन्दी',
+    id: 'english',
+    label: 'English',
+    nativeTitle: 'Sacred Daan Peti • English',
     message:
-      'समाज के कल्याण और उत्थान के लिए, आप अपनी सामर्थ्य और इच्छानुसार दान पेटी में अपना पावन योगदान दे सकते हैं। आपका यह निःस्वार्थ सहयोग समाज के मंगल का आधार है।',
-    quote: 'दानं परमो धर्मः — निस्वार्थ भाव से दिया गया दान ही सर्वश्रेष्ठ है।',
+      'For the welfare and betterment of society, you are invited to contribute your desired and able amount into the Daan Peti. Every selfless offering nurtures the common good.',
+    quote: 'Acts of selfless giving bring purity to the mind and uplift society.',
   },
   {
     id: 'sanskrit',
@@ -49,12 +49,12 @@ const MESSAGES: LanguageContent[] = [
     quote: 'दातव्यमिति यद्दानं दीयतेऽनुपकारिणे। देशे काले च पात्रे च तद्दानं सात्त्विकं स्मृतम्॥ (गीता १७.२०)',
   },
   {
-    id: 'english',
-    label: 'English',
-    nativeTitle: 'Sacred Daan Peti • English',
+    id: 'hindi',
+    label: 'हिन्दी',
+    nativeTitle: 'पवित्र दान पेटी • हिन्दी',
     message:
-      'For the welfare and betterment of society, you are invited to contribute your desired and able amount into the Daan Peti. Every selfless offering nurtures the common good.',
-    quote: 'Acts of selfless giving bring purity to the mind and uplift society.',
+      'समाज के कल्याण और उत्थान के लिए, आप अपनी सामर्थ्य और इच्छानुसार दान पेटी में अपना पावन योगदान दे सकते हैं। आपका यह निःस्वार्थ सहयोग समाज के मंगल का आधार है।',
+    quote: 'दानं परमो धर्मः — निस्वार्थ भाव से दिया गया दान ही सर्वश्रेष्ठ है।',
   },
   {
     id: 'telugu',
@@ -67,7 +67,7 @@ const MESSAGES: LanguageContent[] = [
 ];
 
 export const DaanPetiModal: React.FC<DaanPetiModalProps> = ({ visible, onClose }) => {
-  const [selectedLang, setSelectedLang] = useState<LanguageKey>('hindi');
+  const [selectedLang, setSelectedLang] = useState<LanguageKey>('english');
 
   if (!visible) return null;
 
@@ -121,7 +121,7 @@ export const DaanPetiModal: React.FC<DaanPetiModalProps> = ({ visible, onClose }
             </Text>
           </View>
 
-          {/* Language Selector Bar (Ordered: 1. Hindi, 2. Sanskrit, 3. English, 4. Telugu) */}
+          {/* Language Selector Bar (Ordered: 1. English, 2. Sanskrit, 3. Hindi, 4. Telugu) */}
           <View style={styles.langSelectorWrap}>
             <View style={styles.langSelectorHeader}>
               <Globe size={14} color={darkTheme.primary} style={{ marginRight: 6 }} />
